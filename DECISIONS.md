@@ -52,6 +52,9 @@ VM created 21:4x UTC; startup script (build ~8 min) completed 21:55; /api/health
 ## D-017 Secret Manager for OAuth secret (2026-12-13)
 Client secret moved from VM metadata to Secret Manager (user-managed, us-west1); copy verified by SHA-256 only, never printed. Dedicated SA malloyyo-vm with roles/secretmanager.secretAccessor on that secret only replaces the default compute SA (which has Editor); scope cloud-platform. Startup script reads the secret via metadata-server token + REST, falls back to metadata if no secret name. auth-google-secret metadata key removed; rerun confirmed .env secret == Secret Manager. Residual: Malloyyo takes the secret as an env var, so it still sits in root-only /opt/malloyyo/.env and the container environment. Optional: rotate the client secret in Console (it passed through metadata and a local variable).
 
+## D-018 CLI login failure on Windows (2026-12-13)
+Root cause: malloyyo 0.2.87 CLI opens the browser with `cmd /c start "" <url>`; cmd splits at the first `&`, so the browser received `.../authorize?response_type=code` -> `invalid_request: client_id is required`. Server/OAuth config were fine (server logs show register + authorize; discovery issuer correct). Fix: scripts/yo_login.ps1 captures the printed full URL and opens it with ShellExecute (Start-Process); login then succeeded and publish dry-run is authenticated. No VM, OAuth or server change. Candidate upstream bug report.
+
 ## Problems solved
 - `import`/`export` are Malloy keywords: renamed to tonnes_in/tonnes_out in the SQL layer.
 - Source `include` public fields cannot be redefined as dimensions; leave pass-through columns undocumented.

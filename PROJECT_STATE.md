@@ -2,7 +2,7 @@
 Updated: 2026-12-13
 
 ## Stage
-Stage 4 (data hosting): plan v2.1: prices verified, plan C chosen (build e2-medium, run Free-Tier e2-micro), budget alerts $5/$10/$25/$40/$50 gross; gates B and C DONE; gate D steps 1-5 done: VM malloyyo (e2-medium, us-west1-b, pd-standard 30GB, static IP 34.187.164.132) running Malloyyo 0.2.87 @37c0e18; https://maritime-intelligence.duckdns.org/api/health = ok (valid Let's Encrypt cert). Burning ~$1.2/day. OAuth: client secret now in Secret Manager (malloyyo-google-client-secret); removed from VM metadata; VM runs as service account malloyyo-vm (accessor on that one secret); /api/me lists Google provider. NEXT: you sign in once at the site (admin), then I help publish the model.
+Stage 4 (data hosting): plan v2.1: prices verified, plan C chosen (build e2-medium, run Free-Tier e2-micro), budget alerts $5/$10/$25/$40/$50 gross; gates B and C DONE; gate D steps 1-5 done: VM malloyyo (e2-medium, us-west1-b, pd-standard 30GB, static IP 34.187.164.132) running Malloyyo 0.2.87 @37c0e18; https://maritime-intelligence.duckdns.org/api/health = ok (valid Let's Encrypt cert). Burning ~$1.2/day. OAuth: client secret now in Secret Manager (malloyyo-google-client-secret); removed from VM metadata; VM runs as service account malloyyo-vm (accessor on that one secret); /api/me lists Google provider. Admin sign-in works. CLI logged in (via scripts/yo_login.ps1; Windows `start` truncates URL at &). Publish dry-run OK (1 dataset 'maritime', 22 files, 41 KB). NEXT: approve real publish, then connector test in Claude.
 
 ## Done
 - gcloud authed; education billing account <BILLING_ACCOUNT_ID> open ($50 credits); 0 projects yet.
