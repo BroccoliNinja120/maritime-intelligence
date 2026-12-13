@@ -1,0 +1,6 @@
+##" Global port activity and maritime chokepoint transits from IMF PortWatch (estimated from ship-tracking data), 2019 to the latest week.
+## dataset { title="Maritime Intelligence" }
+
+import { ports, port_activity, port_activity_weekly, port_activity_vessel, chokepoints, chokepoint_activity, chokepoint_daily_activity, disruptions, disruption_ports } from "model.malloy"
+
+export { port_activity, port_activity_weekly, port_activity_vessel, chokepoint_activity, chokepoint_daily_activity, disruptions, disruption_ports, ports }

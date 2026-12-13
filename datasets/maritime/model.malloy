@@ -1,0 +1,372 @@
+##! experimental.access_modifiers
+// Maritime Intelligence semantic model over IMF PortWatch.
+// Tables (ports, port_monthly, ...) are provided by the connection in malloy-config*.json,
+// so no file paths or URLs appear here.
+
+#" Reference table of ports: country, region, location and fixed-core-set flag.
+#(agent) One row per port. Use it for lookups; to analyse activity use `port_activity`, which already joins it as `port`.
+source: ports is duckdb.table('ports') include {
+  public: portid, country, lat, lon, LOCODE, vessel_count_total, first_call_date
+  internal: portname, ISO3, continent, industry_top1, core_port
+  private: *
+} extend {
+  dimension:
+    #" Port name as published by PortWatch.
+    port_name is portname
+    #" ISO 3166 alpha-3 country code; the key for country-level joins.
+    iso3 is ISO3
+    #" Continent-level region: Asia & Pacific, Europe, North America, South America or Africa.
+    region is continent
+    #" Top industry of the port (PortWatch classification); null for about a third of ports.
+    top_industry is industry_top1
+    #" True for the fixed core set: ports with a first recorded call on or before 2019-03-31.
+    is_core_port is core_port
+  measure:
+    port_count is count()
+}
+
+// ---------------------------------------------------------------- port activity
+
+// Shared base for port_activity (month) and port_activity_weekly (week): port x period.
+#(agent) Tonnes are ESTIMATES modelled from ship tracking (AIS) and draught, NOT customs or reported trade statistics. Always say "estimated".
+#(agent) Port calls count ships arriving; they are not congestion, waiting time or cargo value. Describe changes, do not claim causes.
+#(agent) The first and last periods are partial (`is_complete` = false). Filter `where: is_complete` for any trend or comparison.
+#(agent) PortWatch coverage grew over time. For global/regional totals or growth rates use the `*_core` measures or `where: is_core_port`.
+source: port_facts is duckdb.sql("""
+  SELECT 'month' AS grain, month_start AS period_start, * EXCLUDE (month_start) RENAME ("import" AS tonnes_in, "export" AS tonnes_out) FROM port_monthly
+  UNION ALL BY NAME
+  SELECT 'week' AS grain, week_start AS period_start, * EXCLUDE (week_start) RENAME ("import" AS tonnes_in, "export" AS tonnes_out) FROM port_weekly
+""") include {
+  public: portid, period_start, is_complete, n_days
+  internal: grain, portcalls, tonnes_in, tonnes_out
+  private: *
+} extend {
+  join_one: port is ports on portid = port.portid
+
+  dimension:
+    #" Calendar year of the period start.
+    period_year is year(period_start)
+    #" Calendar month number (1-12) of the period start.
+    period_month is month(period_start)
+    #" Port name.
+    port_name is port.port_name
+    #" Country name.
+    country is port.country
+    #" ISO3 country code.
+    iso3 is port.iso3
+    #" Continent-level region.
+    region is port.region
+    #" True for the fixed core set of ports (first call by 2019-03-31).
+    is_core_port is port.is_core_port
+
+  measure:
+    #" Number of port calls (ships arriving). Not congestion.
+    # number="#,##0"
+    calls is portcalls.sum()
+    #" ESTIMATED imported cargo in tonnes (modelled from AIS, not customs data).
+    # number="#,##0"
+    est_import_tonnes is tonnes_in.sum()
+    #" ESTIMATED exported cargo in tonnes (modelled from AIS, not customs data).
+    # number="#,##0"
+    est_export_tonnes is tonnes_out.sum()
+    #" ESTIMATED imports plus exports in tonnes.
+    # number="#,##0"
+    est_trade_tonnes is est_import_tonnes + est_export_tonnes
+    #" Port calls at fixed-core-set ports only; use for growth and global totals.
+    # number="#,##0"
+    calls_core is calls { where: is_core_port }
+    #" ESTIMATED import tonnes at core ports only.
+    # number="#,##0"
+    est_import_tonnes_core is est_import_tonnes { where: is_core_port }
+    #" ESTIMATED export tonnes at core ports only.
+    # number="#,##0"
+    est_export_tonnes_core is est_export_tonnes { where: is_core_port }
+    #" Distinct ports with a row in the selection.
+    ports_covered is count(portid)
+    #" Latest period start among complete periods.
+    latest_complete_period is period_start.max() { where: is_complete }
+}
+
+#" Monthly port calls and ESTIMATED import/export tonnes by port, country and region, with year-on-year views.
+#(agent) Grain: port x month (`period_start` = first of month). Prefer views for trends: they drop partial months and compute year-on-year against the same month a year earlier.
+#(agent) Year-on-year views use all ports; `monthly_trend_core` uses the fixed core set and is the one to quote for growth.
+source: port_activity is port_facts extend {
+  where: grain = 'month'
+
+  #" Global monthly calls and estimated tonnes, all ports, complete months only, with year-on-year change.
+  # line_chart
+  view: monthly_trend is {
+    where: is_complete
+    group_by: period_start
+    aggregate: calls, est_import_tonnes, est_export_tonnes
+    # percent
+    calculate: calls_yoy_pct is calls / lag(calls, 12) - 1
+    order_by: period_start
+  }
+
+  #" Same as monthly_trend but fixed core ports only, so growth is not inflated by new coverage.
+  # line_chart
+  view: monthly_trend_core is {
+    where: is_complete and is_core_port
+    group_by: period_start
+    aggregate: calls_core, est_import_tonnes_core, est_export_tonnes_core
+    # percent
+    calculate: calls_yoy_pct is calls_core / lag(calls_core, 12) - 1
+    order_by: period_start
+  }
+
+  #" Core-port monthly calls by region with year-on-year change.
+  # line_chart
+  view: region_trend is {
+    where: is_complete and is_core_port
+    group_by: region, period_start
+    aggregate: calls_core
+    # percent
+    calculate: calls_yoy_pct is calls_core / lag(calls_core, 12) - 1
+    order_by: region, period_start
+  }
+
+  #" Calls and estimated tonnes by calendar year (current year partial months excluded), core ports.
+  # bar_chart
+  view: annual_core is {
+    where: is_complete and is_core_port
+    group_by: period_year
+    aggregate: calls_core, est_import_tonnes_core, est_export_tonnes_core
+    order_by: period_year
+  }
+
+  #" Top 20 ports by estimated import plus export tonnes over complete months; filter by year or country to narrow.
+  # bar_chart
+  view: top_ports is {
+    where: is_complete
+    group_by: port_name, country
+    aggregate: est_trade_tonnes, calls
+    order_by: est_trade_tonnes desc
+    limit: 20
+  }
+
+  #" Countries ranked by estimated trade tonnes over complete months.
+  view: top_countries is {
+    where: is_complete
+    group_by: country, iso3
+    aggregate: est_trade_tonnes, calls
+    order_by: est_trade_tonnes desc
+    limit: 20
+  }
+}
+
+#" Weekly port calls and ESTIMATED tonnes by port; use for recent weeks and short-term changes.
+#(agent) Grain: port x week (Monday start). Updated weekly by PortWatch. Same measures as port_activity; filter `is_complete` for comparisons.
+source: port_activity_weekly is port_facts extend {
+  where: grain = 'week'
+
+  #" Global weekly calls, complete weeks only, with change against 52 weeks earlier (core ports).
+  # line_chart
+  view: weekly_trend_core is {
+    where: is_complete and is_core_port
+    group_by: period_start
+    aggregate: calls_core, est_import_tonnes_core
+    # percent
+    calculate: calls_yoy_pct is calls_core / lag(calls_core, 52) - 1
+    order_by: period_start
+  }
+}
+
+#" Monthly port calls and ESTIMATED tonnes by vessel type: container, dry bulk, general cargo, Ro-Ro and tanker.
+#(agent) Grain: port x month x vessel_type. Use it whenever the question splits by vessel type. Do not add vessel types to `port_activity` totals.
+#(agent) Estimated tonnes are modelled, not customs data. Filter `is_complete` for comparisons.
+source: port_activity_vessel is duckdb.sql("""
+  SELECT portid, month_start AS period_start, is_complete, 'container' AS vessel_type,
+         portcalls_container AS calls, import_container AS imp, export_container AS exp FROM port_monthly
+  UNION ALL SELECT portid, month_start, is_complete, 'dry_bulk', portcalls_dry_bulk, import_dry_bulk, export_dry_bulk FROM port_monthly
+  UNION ALL SELECT portid, month_start, is_complete, 'general_cargo', portcalls_general_cargo, import_general_cargo, export_general_cargo FROM port_monthly
+  UNION ALL SELECT portid, month_start, is_complete, 'roro', portcalls_roro, import_roro, export_roro FROM port_monthly
+  UNION ALL SELECT portid, month_start, is_complete, 'tanker', portcalls_tanker, import_tanker, export_tanker FROM port_monthly
+""") include {
+  public: portid, period_start, is_complete, vessel_type
+  internal: calls, imp, exp
+  private: *
+} extend {
+  join_one: port is ports on portid = port.portid
+  dimension:
+    #" Calendar year.
+    period_year is year(period_start)
+    #" Country name.
+    country is port.country
+    #" Continent-level region.
+    region is port.region
+    #" Port name.
+    port_name is port.port_name
+    #" True for the fixed core set of ports.
+    is_core_port is port.is_core_port
+  measure:
+    #" Port calls by the selected vessel type.
+    # number="#,##0"
+    calls_by_type is calls.sum()
+    #" ESTIMATED import tonnes by vessel type.
+    # number="#,##0"
+    est_import_tonnes is imp.sum()
+    #" ESTIMATED export tonnes by vessel type.
+    # number="#,##0"
+    est_export_tonnes is exp.sum()
+
+  #" Core-port monthly calls by vessel type with year-on-year change (complete months).
+  # line_chart
+  view: vessel_trend is {
+    where: is_complete and is_core_port
+    group_by: vessel_type, period_start
+    aggregate: calls_by_type
+    # percent
+    calculate: calls_yoy_pct is calls_by_type / lag(calls_by_type, 12) - 1
+    order_by: vessel_type, period_start
+  }
+
+  #" Estimated tonnes by vessel type and year, core ports, complete months.
+  # bar_chart
+  view: tonnes_by_type_year is {
+    where: is_complete and is_core_port
+    group_by: period_year, vessel_type
+    aggregate: est_import_tonnes, est_export_tonnes
+    order_by: period_year, vessel_type
+  }
+}
+
+// ---------------------------------------------------------------- chokepoints
+
+#" Reference table of the 28 maritime chokepoints (straits, canals) with coordinates.
+source: chokepoints is duckdb.table('chokepoints') include {
+  public: portid, lat, lon
+  internal: portname
+  private: *
+} extend {
+  dimension:
+    #" Chokepoint name, e.g. Suez Canal.
+    chokepoint_name is portname
+}
+
+// Shared base for chokepoint_activity (month) and chokepoint_daily_activity (day): chokepoint x period.
+#(agent) Transit capacity is estimated tonnes of vessel carrying capacity passing, not cargo actually carried. Chokepoint ids (chokepointN) are NOT port ids.
+#(agent) Filter is_complete for trends. A fall in transits can reflect rerouting, closures or data gaps: describe, do not attribute.
+source: chokepoint_facts is duckdb.sql("""
+  SELECT 'month' AS grain, month_start AS period_start, * EXCLUDE (month_start) FROM chokepoint_monthly
+  UNION ALL BY NAME
+  SELECT 'week' AS grain, week_start AS period_start, * EXCLUDE (week_start) FROM chokepoint_weekly
+  UNION ALL BY NAME
+  SELECT 'day' AS grain, date AS period_start, true AS is_complete, 1 AS n_days,
+         * EXCLUDE (date, year, month, day) FROM chokepoint_daily
+""") include {
+  public: portid, period_start, is_complete
+  internal: grain, n_total, n_container, n_dry_bulk, n_general_cargo, n_roro, n_tanker, capacity
+  private: *
+} extend {
+  join_one: chokepoint is chokepoints on portid = chokepoint.portid
+  dimension:
+    #" Chokepoint name.
+    chokepoint_name is chokepoint.chokepoint_name
+    #" Calendar year.
+    period_year is year(period_start)
+  measure:
+    #" Vessel transits (all types).
+    # number="#,##0"
+    transits is n_total.sum()
+    #" Container ship transits.
+    transits_container is n_container.sum()
+    #" Dry bulk transits.
+    transits_dry_bulk is n_dry_bulk.sum()
+    #" General cargo transits.
+    transits_general_cargo is n_general_cargo.sum()
+    #" Ro-Ro transits.
+    transits_roro is n_roro.sum()
+    #" Tanker transits.
+    transits_tanker is n_tanker.sum()
+    #" ESTIMATED carrying capacity (tonnes) of transiting vessels.
+    # number="#,##0"
+    est_transit_capacity_tonnes is capacity.sum()
+}
+
+#" Monthly chokepoint transits and ESTIMATED transit capacity, with year-on-year change.
+source: chokepoint_activity is chokepoint_facts extend {
+  where: grain = 'month'
+
+  #" Monthly transits by chokepoint with year-on-year change; complete months only.
+  # line_chart
+  view: monthly_transits is {
+    where: is_complete
+    group_by: chokepoint_name, period_start
+    aggregate: transits, est_transit_capacity_tonnes
+    # percent
+    calculate: transits_yoy_pct is transits / lag(transits, 12) - 1
+    order_by: chokepoint_name, period_start
+  }
+
+  #" Chokepoints ranked by total transits over complete months.
+  # bar_chart
+  view: busiest is {
+    where: is_complete
+    group_by: chokepoint_name
+    aggregate: transits, est_transit_capacity_tonnes
+    order_by: transits desc
+    limit: 10
+  }
+}
+
+#" Daily chokepoint transits and ESTIMATED capacity, for event windows and recent days.
+source: chokepoint_daily_activity is chokepoint_facts extend {
+  where: grain = 'day'
+}
+
+// ---------------------------------------------------------------- disruptions
+
+#" Natural-disaster and other disruption events recorded by PortWatch, one row per event.
+#(agent) Event types: TC tropical cyclone, EQ earthquake, FL flood, WF wildfire, DR drought, VO volcano, OT other. Use `disruption_ports` for affected ports.
+#(agent) Join to activity by two separate queries (event window vs earlier period); do not join events to port_activity, it would multiply rows.
+source: disruptions is duckdb.table('disruptions') include {
+  public: eventid, country, n_affectedports
+  internal: eventtype, eventname, alertlevel, fromdate, todate
+  private: *
+} extend {
+  dimension:
+    #" Event type label.
+    event_type is pick 'Tropical cyclone' when eventtype = 'TC'
+      pick 'Earthquake' when eventtype = 'EQ'
+      pick 'Flood' when eventtype = 'FL'
+      pick 'Wildfire' when eventtype = 'WF'
+      pick 'Drought' when eventtype = 'DR'
+      pick 'Volcano' when eventtype = 'VO'
+      else 'Other'
+    #" Alert level: GREEN, ORANGE or RED.
+    alert_level is alertlevel
+    #" Event name.
+    event_name is eventname
+    #" First day of the event.
+    from_date is fromdate
+    #" Last day of the event.
+    to_date is todate
+    #" Event duration in days, inclusive.
+    duration_days is days(fromdate::timestamp to todate::timestamp) + 1
+  measure:
+    #" Number of events.
+    event_count is count()
+}
+
+#" Bridge of disruption events to affected ports: one row per event-port pair.
+#(agent) Count ports with `affected_ports` (distinct) and events with `events_hit`; never sum n_affectedports across this source.
+source: disruption_ports is duckdb.sql("""
+  SELECT eventid, trim(unnest(string_split(affectedports, ';'))) AS portid
+  FROM disruptions WHERE affectedports IS NOT NULL
+""") extend {
+  join_one: disruption is disruptions on eventid = disruption.eventid
+  join_one: port is ports on portid = port.portid
+  dimension:
+    #" Port name.
+    port_name is port.port_name
+    #" Port country.
+    port_country is port.country
+    #" Event type label.
+    event_type is disruption.event_type
+  measure:
+    #" Distinct ports affected.
+    affected_ports is count(portid)
+    #" Distinct events.
+    events_hit is disruption.event_count
+}

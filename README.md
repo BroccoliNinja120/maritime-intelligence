@@ -22,3 +22,10 @@ python -P scripts/extract_portwatch.py --full   # data/raw
 python -P scripts/build_parquet.py              # data/curated (weekly/monthly)
 python -P scripts/validate_data.py              # 17 checks
 ```
+
+## Model and tests
+```powershell
+python -P scripts/make_config.py --local        # local connection (gitignored)
+python -P tests/benchmark.py                    # 18 Malloy-vs-SQL checks
+```
+Model: `datasets/maritime/`. Tonnes are estimates, not customs statistics.

@@ -2,17 +2,18 @@
 Updated: 2026-12-13
 
 ## Stage
-Stage 2 (Pipeline) complete: full data pulled, curated, validated (17/17 checks pass). Next: Stage 3 (local Malloy model + benchmark questions).
+Stage 3 (local Malloy model) complete: 18/18 benchmark queries match independent DuckDB SQL on raw daily data. Next: Stage 4 (data hosting) - needs GCP project + your approval.
 
 ## Done
-- Stages 0-1 committed. Stage 2: scripts/extract_portwatch.py --full, build_parquet.py, validate_data.py.
-- data/raw (gitignored): 5,995,545 port-days 2019-01-01..2026-12-04, 2,071 ports, 81,116 chokepoint-days.
-- data/curated (gitignored, ~105 MB): port_/chokepoint_ daily, weekly, monthly Parquet + ports (first_call_date, core_port) + chokepoints + disruptions.
+- Stages 0-2 committed. Stage 3: datasets/maritime/{model,index}.malloy; tests/benchmark.py; scripts/malloy_run.cjs, make_config.py.
+- Sources: ports, port_activity (monthly), port_activity_weekly, port_activity_vessel, chokepoint_activity (monthly), chokepoint_daily_activity, disruptions, disruption_ports. Core-port (fixed set) measures, partial-period flags, YoY views.
+- Verified through malloyyo MCP (explore surface): list_sources, describe_source, query work on a single-dataset copy.
 
 ## Blockers
-- gcloud, gh, docker not installed (needed Stage 4/6).
-- Instructor questions unanswered (deadline, Cloud Run, Neon, credits, testers). Not blocking Stage 3.
+- gcloud, gh, docker not installed (Stage 4/6).
+- Instructor questions unanswered. Remote config (malloy-config.json) has placeholder bucket URL BUCKET_TBD.
+- Unverified: server-side sandbox with setupSQL views over https URLs (test in Stage 5). Fallback: inline https URLs in model.
 
 ## Next action
-1. Stage 3: Malloy sources (ports, port_activity monthly/weekly, chokepoints), YoY and baseline measures, #(agent) descriptions.
-2. 10-12 benchmark questions with independent DuckDB SQL answers.
+1. Stage 4: install gcloud, create GCS public bucket (needs approval + billing alert), upload data/curated, run make_config.py --remote.
+2. Alternative before cloud: GitHub Release hosting.
