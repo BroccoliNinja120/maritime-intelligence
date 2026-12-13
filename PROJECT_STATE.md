@@ -2,7 +2,7 @@
 Updated: 2026-12-13
 
 ## Stage
-Stage 4 (data hosting): plan v2.1: prices verified, plan C chosen (build e2-medium, run Free-Tier e2-micro), budget alerts $5/$10/$25/$40/$50 gross; gates B and C DONE; hostname validated; WAITING for approval of gate D (docs/GATE_D.md).
+Stage 4 (data hosting): plan v2.1: prices verified, plan C chosen (build e2-medium, run Free-Tier e2-micro), budget alerts $5/$10/$25/$40/$50 gross; gates B and C DONE; gate D steps 1-2 done (Compute API on, static IP 34.187.164.132 reserved, unattached = $0.01/h). WAITING: you set DuckDNS to that IP; then approve steps 4-5 (firewall + VM).
 
 ## Done
 - gcloud authed; education billing account <BILLING_ACCOUNT_ID> open ($50 credits); 0 projects yet.
