@@ -12,8 +12,8 @@ Stage 4 (data hosting): plan v2.1: prices verified, plan C chosen (build e2-medi
 Project maritime-intel-19870 (billed to education account; billingEnabled=true). Budget maritime-50usd-gross: $50, gross (credits excluded), alerts at $5/$10/$25/$40/$50. APIs enabled: billingbudgets only. Bucket gs://maritime-intel-19870-data (us-west1, uniform access): 8 Parquet files under maritime/ (26.8 MiB); allUsers = legacyObjectReader only (no listing, no write; anonymous GET 200, list 403, PUT/DELETE 403). malloy-config.json points to it; benchmark 18/18 on the hosted files. No VM/IP yet.
 
 ## Needs you
-1. Create DuckDNS subdomain (your login) and tell me the name.
-2. Create OAuth consent screen + client in Console to test the redirect URI (I will give click steps).
+1. DuckDNS name: maritime-intelligence.duckdns.org (resolves; currently your home IP, to be pointed at the VM static IP later).
+2. OAuth redirect test in Console (steps given 2026-12-13): redirect URI https://maritime-intelligence.duckdns.org/api/auth/callback/google; report accept/reject. Secret stays in Console / hidden prompt only.
 1b. Create a DuckDNS subdomain at duckdns.org (your login) - needed before the VM; I never see your token.
 2. Later: OAuth client in Console (you), entering secret via hidden prompt.
 
