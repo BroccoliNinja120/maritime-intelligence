@@ -2,18 +2,17 @@
 Updated: 2026-12-13
 
 ## Stage
-Stage 0 (Setup) – complete pending first commit. Next: Stage 1 (data discovery) / MVP with sample data.
+Stage 1 (Data discovery) complete. Next: Stage 2 (pipeline) + minimal Malloy model on sample data.
 
 ## Done
-- Tool versions recorded (see DECISIONS.md D-001).
-- Local git repo (main), .gitignore, CLAUDE/STATE/DECISIONS/README created.
+- Stage 0 committed. Stage 1: API verified, sample pulled (scripts/extract_portwatch.py), profiled, docs/DATA_DICTIONARY.md written, terms checked (attribution required; non-commercial OK).
+- Red Sea/Suez drop visible in chokepoint data (checkpoint met).
 
 ## Blockers
-- gcloud, gh, docker NOT installed (needed by Stage 4/6; gh for GitHub repo; Cloud Build avoids Docker).
-- Instructor-dependent questions unanswered (deadline, Cloud Run acceptable, Neon vs Cloud SQL, credits, public bucket, testers/consent, post-grading uptime).
-- No GitHub remote yet.
+- gcloud, gh, docker not installed (defer until Stage 4/6).
+- Instructor questions unanswered (deadline, Cloud Run, Neon, credits, testers). Not blocking Stage 2-3.
+- Full Daily_Ports_Data pull = 6M rows / ~6,000 pages: choose approach in Stage 2.
 
 ## Next action
-1. Approve: install gh + Google Cloud SDK (winget), create private GitHub repo.
-2. Stage 1: pull small PortWatch sample from current API, write data dictionary.
-3. Send instructor questions (roadmap list) before any cloud provisioning.
+1. Stage 2: full/filtered pull, monthly+weekly Parquet, validation script.
+2. Stage 3: minimal Malloy model + benchmark questions with DuckDB SQL answers.

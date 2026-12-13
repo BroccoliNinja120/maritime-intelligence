@@ -12,3 +12,6 @@ IMF PortWatch (port activity, ports, chokepoints). Trade figures are modelled es
 
 ## Security
 No secrets or data files are committed. Configuration via environment variables / Secret Manager.
+
+## Attribution
+Source: International Monetary Fund, PortWatch (portwatch.imf.org); AIS data via UN Global Platform. Trade figures are estimates.
