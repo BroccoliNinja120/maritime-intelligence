@@ -37,6 +37,9 @@ Follow instructor's guide: Compute Engine VM (e2-medium, us-west1-b) + Docker Co
 ## D-012 Cost and hostname (2026-12-13)
 Verified list prices via Cloud Billing Catalog API. Plan C: build on e2-medium, then run on Free-Tier e2-micro (pd-standard, swap) -> ~$3.65/mo IP only; fallback e2-small. Budget uses exclude-all-credits so alerts fire on gross spend ($5/$10/$25/$40/$50). Hostname: DuckDNS (on PSL, own LE limits) over sslip.io (shared LE limit); both satisfy Google's PSL-TLD redirect rule. Stopped VM + reserved IP = $0.01/h.
 
+## D-013 Gate B executed (2026-12-13)
+Created project maritime-intel-19870, linked education billing, budget with gross alerts. New-project IAM took ~1-2 min to propagate (USER_PROJECT_DENIED on budgets API; retry fixed it).
+
 ## Problems solved
 - `import`/`export` are Malloy keywords: renamed to tonnes_in/tonnes_out in the SQL layer.
 - Source `include` public fields cannot be redefined as dimensions; leave pass-through columns undocumented.
