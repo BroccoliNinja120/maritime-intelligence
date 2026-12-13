@@ -43,6 +43,9 @@ Created project maritime-intel-19870, linked education billing, budget with gros
 ## D-014 Gate C executed (2026-12-13)
 Public bucket uses roles/storage.legacyObjectReader for allUsers instead of objectViewer: objects readable, bucket listing and all writes refused (verified anonymously). Objects carry Cache-Control max-age=3600. Remote config verified: Malloy benchmark 18/18 against the hosted URLs.
 
+## D-015 Hostname validated (2026-12-13)
+maritime-intelligence.duckdns.org accepted by Google as OAuth redirect host. Malloyyo pinned to 37c0e18 (v0.2.87, 2026-11-27). Startup script adapted in scripts/vm/ (pin, name, telemetry off, swap). DuckDNS must point at the static IP before the VM boots.
+
 ## Problems solved
 - `import`/`export` are Malloy keywords: renamed to tonnes_in/tonnes_out in the SQL layer.
 - Source `include` public fields cannot be redefined as dimensions; leave pass-through columns undocumented.
