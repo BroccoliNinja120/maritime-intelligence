@@ -2,7 +2,7 @@
 Updated: 2026-12-13
 
 ## Stage
-Stage 4 (data hosting): plan v2.1: prices verified, plan C chosen (build e2-medium, run Free-Tier e2-micro), budget alerts $5/$10/$25/$40/$50 gross; gates B and C DONE; gate D steps 1-2 done (Compute API on, static IP 34.187.164.132 reserved, unattached = $0.01/h). WAITING: you set DuckDNS to that IP; then approve steps 4-5 (firewall + VM).
+Stage 4 (data hosting): plan v2.1: prices verified, plan C chosen (build e2-medium, run Free-Tier e2-micro), budget alerts $5/$10/$25/$40/$50 gross; gates B and C DONE; gate D steps 1-5 done: VM malloyyo (e2-medium, us-west1-b, pd-standard 30GB, static IP 34.187.164.132) running Malloyyo 0.2.87 @37c0e18; https://maritime-intelligence.duckdns.org/api/health = ok (valid Let's Encrypt cert). Burning ~$1.2/day. WAITING: you run scripts/vm/set_oauth.ps1 (hidden prompts) + startup rerun.
 
 ## Done
 - gcloud authed; education billing account <BILLING_ACCOUNT_ID> open ($50 credits); 0 projects yet.

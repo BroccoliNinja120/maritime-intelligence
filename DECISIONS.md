@@ -46,6 +46,9 @@ Public bucket uses roles/storage.legacyObjectReader for allUsers instead of obje
 ## D-015 Hostname validated (2026-12-13)
 maritime-intelligence.duckdns.org accepted by Google as OAuth redirect host. Malloyyo pinned to 37c0e18 (v0.2.87, 2026-11-27). Startup script adapted in scripts/vm/ (pin, name, telemetry off, swap). DuckDNS must point at the static IP before the VM boots.
 
+## D-016 VM live (2026-12-13)
+VM created 21:4x UTC; startup script (build ~8 min) completed 21:55; /api/health {"status":"ok","postgres":"ok","version":"0.2.87"} over trusted HTTPS. Firewall rules allow-malloyyo-http/https. Remaining before downsizing: OAuth, publish, connector test.
+
 ## Problems solved
 - `import`/`export` are Malloy keywords: renamed to tonnes_in/tonnes_out in the SQL layer.
 - Source `include` public fields cannot be redefined as dimensions; leave pass-through columns undocumented.
