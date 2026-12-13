@@ -2,18 +2,18 @@
 Updated: 2026-12-13
 
 ## Stage
-Stage 3 (local Malloy model) complete: 18/18 benchmark queries match independent DuckDB SQL on raw daily data. Next: Stage 4 (data hosting) - needs GCP project + your approval.
+Stage 4 (data hosting) - local part done; WAITING for approval before any cloud action.
 
 ## Done
-- Stages 0-2 committed. Stage 3: datasets/maritime/{model,index}.malloy; tests/benchmark.py; scripts/malloy_run.cjs, make_config.py.
-- Sources: ports, port_activity (monthly), port_activity_weekly, port_activity_vessel, chokepoint_activity (monthly), chokepoint_daily_activity, disruptions, disruption_ports. Core-port (fixed set) measures, partial-period flags, YoY views.
-- Verified through malloyyo MCP (explore surface): list_sources, describe_source, query work on a single-dataset copy.
+- Stages 0-3 committed (model passes 18/18 benchmarks).
+- gcloud 595.0.0 installed (winget, official Google package); not authenticated; no project set. Path: %LOCALAPPDATA%\Google\Cloud SDK\google-cloud-sdk\bin
+- Read Malloyyo deploy/docker docs; docs/CLOUD_PLAN.md drafted; .env.example (names only).
+- Terms re-checked: IMF Data redistribution allowed with attribution; non-commercial.
 
-## Blockers
-- gcloud, gh, docker not installed (Stage 4/6).
-- Instructor questions unanswered. Remote config (malloy-config.json) has placeholder bucket URL BUCKET_TBD.
-- Unverified: server-side sandbox with setupSQL views over https URLs (test in Stage 5). Fallback: inline https URLs in model.
+## Blockers / needs you
+1. Run `gcloud auth login` yourself (new terminal), then tell me; I will do read-only checks of projects/billing/credits.
+2. Approve gates B and C in docs/CLOUD_PLAN.md (project+billing+budget; bucket+public read).
+3. Instructor questions still open (Neon vs Cloud SQL, credits, deadline, uptime).
 
 ## Next action
-1. Stage 4: install gcloud, create GCS public bucket (needs approval + billing alert), upload data/curated, run make_config.py --remote.
-2. Alternative before cloud: GitHub Release hosting.
+After auth: list projects/billing (read-only), then propose exact commands for gates B and C.

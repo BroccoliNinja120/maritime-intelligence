@@ -28,6 +28,9 @@ datasets/maritime/{model,index}.malloy (multi-dataset repo layout). No paths in 
 ## D-009 Analytical conventions
 Measures named `est_*_tonnes`; agent notes say modelled, not customs. Trend views filter is_complete; YoY via lag(12) (weeks lag 52). Fixed-set measures `*_core`. Joins: only many-to-one dims (ports, chokepoints); disruptions are never joined to activity (bridge `disruption_ports` is event-port grain).
 
+## D-010 Cloud design (draft, 2026-12-13)
+Dedicated project, us-central1, public-read bucket with only 8 curated Parquet files, Cloud Run min 0 / max 2, Secret Manager, budget alerts. See docs/CLOUD_PLAN.md. Malloyyo docs add INSTANCE_NAME/INSTANCE_CODE envs missing from the roadmap.
+
 ## Problems solved
 - `import`/`export` are Malloy keywords: renamed to tonnes_in/tonnes_out in the SQL layer.
 - Source `include` public fields cannot be redefined as dimensions; leave pass-through columns undocumented.
