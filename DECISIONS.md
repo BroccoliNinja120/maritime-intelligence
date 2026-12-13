@@ -16,6 +16,13 @@ ArcGIS org services9 `weJ1QsnbMYJlCHdG`: Daily_Ports_Data, PortWatch_ports_datab
 ## D-005 Terms
 IMF terms allow redistribution/derivatives of Data with attribution; commercial reuse needs permission. Public Parquet bucket acceptable for this class project; include attribution in README/model.
 
+## D-006 Full pull via portal CSV (2026-12-13)
+Paging Daily_Ports_Data = ~6,000 requests at ~3.7 s. The portal CSV download (680 MB, <60 s) returned exactly the API row count (5,995,545). `extract_portwatch.py --full` uses it; small layers use the API.
+
+## D-007 Curated grains
+Weeks start Monday; each weekly/monthly row has n_days + is_complete (first/last periods partial: 4,142 partial weeks). `core_port` = first call on/before 2019-03-31 (1,902 ports) for fixed-set global totals. Import/export parts differ from totals by rounding only (tolerance 10 t).
+
 ## Problems solved
 - `python -I` hid user-site duckdb; scripts run with `python -P`.
 - ArcGIS DateOnly fields arrive as ISO strings, Date fields as epoch ms; extractor handles both.
+- CSV has quoted port names with commas (e.g. "Jimenez, Ozamis"): DuckDB needs explicit quote='"'.

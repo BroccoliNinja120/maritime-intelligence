@@ -15,3 +15,10 @@ No secrets or data files are committed. Configuration via environment variables 
 
 ## Attribution
 Source: International Monetary Fund, PortWatch (portwatch.imf.org); AIS data via UN Global Platform. Trade figures are estimates.
+
+## Pipeline
+```powershell
+python -P scripts/extract_portwatch.py --full   # data/raw
+python -P scripts/build_parquet.py              # data/curated (weekly/monthly)
+python -P scripts/validate_data.py              # 17 checks
+```
