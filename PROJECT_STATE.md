@@ -2,17 +2,18 @@
 Updated: 2026-12-13
 
 ## Stage
-Stage 4 (data hosting): plan v2.1: prices verified, plan C chosen (build e2-medium, run Free-Tier e2-micro), budget alerts $5/$10/$25/$40/$50 gross; gate B DONE; WAITING for approval of gate C (bucket + public read).
+Stage 4 (data hosting): plan v2.1: prices verified, plan C chosen (build e2-medium, run Free-Tier e2-micro), budget alerts $5/$10/$25/$40/$50 gross; gates B and C DONE; next: DuckDNS name from you, OAuth redirect test, then gate D (VM).
 
 ## Done
 - gcloud authed; education billing account <BILLING_ACCOUNT_ID> open ($50 credits); 0 projects yet.
 - Read instructor guide (textbook ch.25): VM + Docker Compose + Caddy route, not Cloud Run/Neon. docs/CLOUD_PLAN.md rewritten accordingly.
 
 ## Cloud resources (gate B, 2026-12-13)
-Project maritime-intel-19870 (billed to education account; billingEnabled=true). Budget maritime-50usd-gross: $50, gross (credits excluded), alerts at $5/$10/$25/$40/$50. APIs enabled: billingbudgets only. No bucket/VM/IP yet.
+Project maritime-intel-19870 (billed to education account; billingEnabled=true). Budget maritime-50usd-gross: $50, gross (credits excluded), alerts at $5/$10/$25/$40/$50. APIs enabled: billingbudgets only. Bucket gs://maritime-intel-19870-data (us-west1, uniform access): 8 Parquet files under maritime/ (26.8 MiB); allUsers = legacyObjectReader only (no listing, no write; anonymous GET 200, list 403, PUT/DELETE 403). malloy-config.json points to it; benchmark 18/18 on the hosted files. No VM/IP yet.
 
 ## Needs you
-1. Approve gate C (bucket + public read of 8 Parquet files).
+1. Create DuckDNS subdomain (your login) and tell me the name.
+2. Create OAuth consent screen + client in Console to test the redirect URI (I will give click steps).
 1b. Create a DuckDNS subdomain at duckdns.org (your login) - needed before the VM; I never see your token.
 2. Later: OAuth client in Console (you), entering secret via hidden prompt.
 

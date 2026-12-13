@@ -40,6 +40,9 @@ Verified list prices via Cloud Billing Catalog API. Plan C: build on e2-medium, 
 ## D-013 Gate B executed (2026-12-13)
 Created project maritime-intel-19870, linked education billing, budget with gross alerts. New-project IAM took ~1-2 min to propagate (USER_PROJECT_DENIED on budgets API; retry fixed it).
 
+## D-014 Gate C executed (2026-12-13)
+Public bucket uses roles/storage.legacyObjectReader for allUsers instead of objectViewer: objects readable, bucket listing and all writes refused (verified anonymously). Objects carry Cache-Control max-age=3600. Remote config verified: Malloy benchmark 18/18 against the hosted URLs.
+
 ## Problems solved
 - `import`/`export` are Malloy keywords: renamed to tonnes_in/tonnes_out in the SQL layer.
 - Source `include` public fields cannot be redefined as dimensions; leave pass-through columns undocumented.
