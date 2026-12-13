@@ -37,6 +37,17 @@ APP_BASE_URL=$(meta app-base-url)
 APP_ADMIN_EMAILS=$(meta app-admin-emails)
 AUTH_GOOGLE_ID=$(meta auth-google-id)
 AUTH_GOOGLE_SECRET=$(meta auth-google-secret)
+# Preferred: read the client secret from Secret Manager (VM service account has accessor on that one secret only).
+SECRET_NAME=$(meta auth-google-secret-name)
+if [ -n "$SECRET_NAME" ]; then
+  GCP_PROJECT=$(curl -sf -H "Metadata-Flavor: Google" http://metadata.google.internal/computeMetadata/v1/project/project-id)
+  TOKEN=$(curl -sf -H "Metadata-Flavor: Google" "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token" | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+  AUTH_GOOGLE_SECRET=$(curl -sf -H "Authorization: Bearer ${TOKEN}" \
+    "https://secretmanager.googleapis.com/v1/projects/${GCP_PROJECT}/secrets/${SECRET_NAME}/versions/latest:access" \
+    | python3 -c 'import sys,json,base64;print(base64.b64decode(json.load(sys.stdin)["payload"]["data"]).decode(),end="")')
+  unset TOKEN
+  [ -n "$AUTH_GOOGLE_SECRET" ] || { echo "ERROR: could not read secret ${SECRET_NAME}"; exit 1; }
+fi
 EXTRA_ENV=$(meta extra-env)
 HOST_ONLY="${APP_BASE_URL#https://}"
 HOST_ONLY="${HOST_ONLY#http://}"

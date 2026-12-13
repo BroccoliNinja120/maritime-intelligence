@@ -1,13 +1,15 @@
-# Store Google OAuth credentials in VM metadata via hidden prompts (never echoed, never in chat or git).
-param([string]$Project = "maritime-intel-19870", [string]$Zone = "us-west1-b", [string]$Vm = "malloyyo")
+# Store/rotate the Google OAuth client secret in Secret Manager (hidden prompts; never echoed, never in git).
+# Client ID is not secret and goes in VM metadata. Then re-run the VM startup script to pick them up.
+param([string]$Project = "maritime-intel-19870", [string]$Zone = "us-west1-b", [string]$Vm = "malloyyo",
+      [string]$Secret = "malloyyo-google-client-secret")
 $g = "$env:LOCALAPPDATA\Google\Cloud SDK\google-cloud-sdk\bin\gcloud.cmd"
-$cid = Read-Host "Google client ID" -AsSecureString
-$sec = Read-Host "Google client secret" -AsSecureString
 function Plain($s) { [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)) }
-$f1 = New-TemporaryFile; $f2 = New-TemporaryFile
+$cid = Plain (Read-Host "Google client ID" -AsSecureString)
+$sec = Plain (Read-Host "Google client secret" -AsSecureString)
+$tmp = Join-Path $env:TEMP ("sec_" + [guid]::NewGuid().ToString("N"))
 try {
-  [IO.File]::WriteAllText($f1.FullName, (Plain $cid)); [IO.File]::WriteAllText($f2.FullName, (Plain $sec))
-  & $g compute instances add-metadata $Vm --zone $Zone --project $Project `
-     --metadata-from-file "auth-google-id=$($f1.FullName),auth-google-secret=$($f2.FullName)"
-} finally { Remove-Item $f1,$f2 -Force -ErrorAction SilentlyContinue }
-Write-Host "Stored. Next: gcloud compute ssh $Vm --zone $Zone -- sudo google_metadata_script_runner startup"
+  [IO.File]::WriteAllText($tmp, $sec.Trim())
+  & $g secrets versions add $Secret --project $Project --data-file=$tmp
+  & $g compute instances add-metadata $Vm --zone $Zone --project $Project --metadata "auth-google-id=$($cid.Trim())"
+} finally { Remove-Item $tmp -Force -ErrorAction SilentlyContinue; $sec = $null }
+Write-Host "Done. Next: gcloud compute ssh $Vm --zone $Zone --project $Project -- sudo google_metadata_script_runner startup"
