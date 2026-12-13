@@ -55,6 +55,9 @@ Client secret moved from VM metadata to Secret Manager (user-managed, us-west1);
 ## D-018 CLI login failure on Windows (2026-12-13)
 Root cause: malloyyo 0.2.87 CLI opens the browser with `cmd /c start "" <url>`; cmd splits at the first `&`, so the browser received `.../authorize?response_type=code` -> `invalid_request: client_id is required`. Server/OAuth config were fine (server logs show register + authorize; discovery issuer correct). Fix: scripts/yo_login.ps1 captures the printed full URL and opens it with ShellExecute (Start-Process); login then succeeded and publish dry-run is authenticated. No VM, OAuth or server change. Candidate upstream bug report.
 
+## D-019 First publish (2026-12-13)
+`malloyyo publish -i <url> --repo maritime/maritime-intelligence --create-datasets` -> dataset maritime v1 created, compiled on server. Committed malloy-config.json now carries a `malloyyo.targets.prod` block (url, dataset, repo; no secrets) so `malloyyo status prod` / `publish prod` work. Repo label is a placeholder until a GitHub repo exists.
+
 ## Problems solved
 - `import`/`export` are Malloy keywords: renamed to tonnes_in/tonnes_out in the SQL layer.
 - Source `include` public fields cannot be redefined as dimensions; leave pass-through columns undocumented.

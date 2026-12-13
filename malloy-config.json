@@ -5,5 +5,14 @@
       "is": "duckdb",
       "setupSQL": "CREATE OR REPLACE VIEW ports AS SELECT * FROM read_parquet('https://storage.googleapis.com/maritime-intel-19870-data/maritime/ports.parquet'); CREATE OR REPLACE VIEW chokepoints AS SELECT * FROM read_parquet('https://storage.googleapis.com/maritime-intel-19870-data/maritime/chokepoints.parquet'); CREATE OR REPLACE VIEW disruptions AS SELECT * FROM read_parquet('https://storage.googleapis.com/maritime-intel-19870-data/maritime/disruptions.parquet'); CREATE OR REPLACE VIEW port_monthly AS SELECT * FROM read_parquet('https://storage.googleapis.com/maritime-intel-19870-data/maritime/port_monthly.parquet'); CREATE OR REPLACE VIEW port_weekly AS SELECT * FROM read_parquet('https://storage.googleapis.com/maritime-intel-19870-data/maritime/port_weekly.parquet'); CREATE OR REPLACE VIEW chokepoint_monthly AS SELECT * FROM read_parquet('https://storage.googleapis.com/maritime-intel-19870-data/maritime/chokepoint_monthly.parquet'); CREATE OR REPLACE VIEW chokepoint_weekly AS SELECT * FROM read_parquet('https://storage.googleapis.com/maritime-intel-19870-data/maritime/chokepoint_weekly.parquet'); CREATE OR REPLACE VIEW chokepoint_daily AS SELECT * FROM read_parquet('https://storage.googleapis.com/maritime-intel-19870-data/maritime/chokepoint_daily.parquet');"
     }
+  },
+  "malloyyo": {
+    "targets": {
+      "prod": {
+        "url": "https://maritime-intelligence.duckdns.org",
+        "dataset": "maritime",
+        "repo": "maritime/maritime-intelligence"
+      }
+    }
   }
 }
