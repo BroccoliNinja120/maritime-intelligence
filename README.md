@@ -1,0 +1,14 @@
+# Maritime Intelligence
+
+AI-powered supply chain analytics over IMF PortWatch port and chokepoint data. A Malloy semantic model served by a self-hosted Malloyyo server, queryable from Claude through an MCP connector and viewable as dashboards.
+
+**Status:** Stage 0 – project setup. See PROJECT_STATE.md.
+
+## Planned stack
+Python + DuckDB (pipeline) · Malloy (model) · Malloyyo on Google Cloud Run · Neon Postgres · Google OAuth · Parquet in Cloud Storage.
+
+## Data
+IMF PortWatch (port activity, ports, chokepoints). Trade figures are modelled estimates, not customs data.
+
+## Security
+No secrets or data files are committed. Configuration via environment variables / Secret Manager.
