@@ -31,6 +31,9 @@ Measures named `est_*_tonnes`; agent notes say modelled, not customs. Trend view
 ## D-010 Cloud design (draft, 2026-12-13)
 Dedicated project, us-central1, public-read bucket with only 8 curated Parquet files, Cloud Run min 0 / max 2, Secret Manager, budget alerts. See docs/CLOUD_PLAN.md. Malloyyo docs add INSTANCE_NAME/INSTANCE_CODE envs missing from the roadmap.
 
+## D-011 Hosting route (2026-12-13)
+Follow instructor's guide: Compute Engine VM (e2-medium, us-west1-b) + Docker Compose (Postgres 17, Malloyyo, Caddy) instead of Cloud Run + Neon (D-010 superseded). Parquet stays in a public GCS bucket. Hostname via sslip.io/duckdns for OAuth + valid TLS. Pin Malloyyo commit.
+
 ## Problems solved
 - `import`/`export` are Malloy keywords: renamed to tonnes_in/tonnes_out in the SQL layer.
 - Source `include` public fields cannot be redefined as dimensions; leave pass-through columns undocumented.
