@@ -349,11 +349,11 @@ source: disruptions is duckdb.table('disruptions') include {
     event_count is count()
 }
 
-#" Bridge of disruption events to affected ports: one row per event-port pair.
+#" Bridge of disruption events to affected PORTS: one row per event-port pair (chokepoint ids are in disruption_chokepoints).
 #(agent) Count ports with `affected_ports` (distinct) and events with `events_hit`; never sum n_affectedports across this source.
 source: disruption_ports is duckdb.sql("""
-  SELECT eventid, trim(unnest(string_split(affectedports, ';'))) AS portid
-  FROM disruptions WHERE affectedports IS NOT NULL
+  SELECT eventid, p AS portid FROM (SELECT eventid, trim(unnest(string_split(affectedports, ';'))) AS p
+  FROM disruptions WHERE affectedports IS NOT NULL) WHERE p LIKE 'port%'
 """) extend {
   join_one: disruption is disruptions on eventid = disruption.eventid
   join_one: port is ports on portid = port.portid
@@ -369,4 +369,210 @@ source: disruption_ports is duckdb.sql("""
     affected_ports is count(portid)
     #" Distinct events.
     events_hit is disruption.event_count
+}
+
+#" Bridge of disruption events to affected CHOKEPOINTS (PortWatch lists a few events against chokepoints instead of ports).
+source: disruption_chokepoints is duckdb.sql("""
+  SELECT eventid, p AS portid FROM (SELECT eventid, trim(unnest(string_split(affectedports, ';'))) AS p
+  FROM disruptions WHERE affectedports IS NOT NULL) WHERE p LIKE 'chokepoint%'
+""") extend {
+  join_one: disruption is disruptions on eventid = disruption.eventid
+  join_one: chokepoint is chokepoints on portid = chokepoint.portid
+  dimension:
+    #" Chokepoint name.
+    chokepoint_name is chokepoint.chokepoint_name
+    #" Event name.
+    event_name is disruption.event_name
+  measure:
+    #" Distinct chokepoints listed.
+    affected_chokepoints is count(portid)
+}
+
+// ---------------------------------------------------------------- data freshness
+
+#" Data freshness and coverage: a single row with data start/end, last complete periods, extraction time and counts.
+#(agent) Quote `port_data_end` and `last_complete_month` when stating how recent the data is. Port data and chokepoint data end on different days; disruption events end earlier still (`events_last_from`).
+source: data_meta is duckdb.table('data_meta')
+
+// ---------------------------------------------------------------- country aggregation
+
+#" Monthly port activity regrouped by country (ISO3): the SAME port-month rows as port_activity, summed per country.
+#(agent) Do not add country_activity and port_activity together, they are two groupings of the same data. Totals over all countries equal port_activity totals exactly.
+#(agent) Tonnes are ESTIMATES. Use the *_core measures and `where: is_complete` for growth and trends.
+source: country_activity is duckdb.sql("""
+  SELECT month_start AS period_start, * EXCLUDE (month_start) RENAME ("import" AS tonnes_in, "export" AS tonnes_out)
+  FROM country_monthly
+""") include {
+  public: iso3, country, is_complete, period_start
+  internal: continent, portcalls, portcalls_core, tonnes_in, tonnes_out, import_core, export_core, n_ports,
+            portcalls_container, portcalls_dry_bulk, portcalls_general_cargo, portcalls_roro, portcalls_tanker
+  private: *
+} extend {
+  dimension:
+    #" Calendar year of the period start.
+    period_year is year(period_start)
+    #" Calendar month number (1-12).
+    period_month is month(period_start)
+    #" Continent-level region.
+    region is continent
+  measure:
+    #" Number of port calls (ships arriving). Not congestion.
+    # number="#,##0"
+    calls is portcalls.sum()
+    #" Port calls at fixed-core-set ports only; use for growth.
+    # number="#,##0"
+    calls_core is portcalls_core.sum()
+    #" ESTIMATED imported cargo in tonnes (modelled, not customs data).
+    # number="#,##0"
+    est_import_tonnes is tonnes_in.sum()
+    #" ESTIMATED exported cargo in tonnes (modelled, not customs data).
+    # number="#,##0"
+    est_export_tonnes is tonnes_out.sum()
+    #" ESTIMATED imports plus exports in tonnes.
+    # number="#,##0"
+    est_trade_tonnes is est_import_tonnes + est_export_tonnes
+    #" Container calls.
+    calls_container is portcalls_container.sum()
+    #" Dry bulk calls.
+    calls_dry_bulk is portcalls_dry_bulk.sum()
+    #" General cargo calls.
+    calls_general_cargo is portcalls_general_cargo.sum()
+    #" Ro-Ro calls.
+    calls_roro is portcalls_roro.sum()
+    #" Tanker calls.
+    calls_tanker is portcalls_tanker.sum()
+    #" Ports in the country (use with ONE period; do not add across months).
+    ports_in_country is n_ports.max()
+}
+
+#" Country views over complete months.
+source: country_views is country_activity extend {
+  #" Core-port calls by country and month with year-on-year change.
+  # line_chart
+  view: country_trend is {
+    where: is_complete
+    group_by: country, period_start
+    aggregate: calls_core
+    # percent
+    calculate: calls_yoy_pct is calls_core / lag(calls_core, 12) - 1
+    order_by: country, period_start
+  }
+
+  #" Countries ranked by estimated trade tonnes and calls for a chosen period (filter period_year or period_start).
+  view: country_ranking is {
+    where: is_complete
+    group_by: country, iso3
+    aggregate: est_trade_tonnes, calls
+    calculate: rank_by_tonnes is rank()
+    order_by: est_trade_tonnes desc
+    limit: 25
+  }
+}
+
+// ---------------------------------------------------------------- baselines and rolling averages
+
+#" Core-port calls indexed to the 2019 monthly average (2019 average = 100). Index uses ALL years in the query: do not filter years in the query, filter afterwards.
+#(agent) Baseline index compares to 2019 (a pre-pandemic year); it describes change, it does not explain it.
+source: port_baseline is port_activity extend {
+  measure:
+    #" Core-port calls in 2019 (baseline year).
+    calls_core_2019 is calls_core { where: period_year = 2019 }
+  #" Core-port monthly calls and an index to the 2019 monthly average (2019 average = 100). Estimated coverage unchanged: fixed core set.
+  view: index_vs_2019_core is {
+    where: is_complete
+    group_by: period_start
+    aggregate: calls_core
+    aggregate: index_2019 is calls_core / (all(calls_core_2019) / 12) * 100
+    order_by: period_start
+  }
+}
+
+#" Daily chokepoint transits with a trailing 7-day average (current day plus 6 preceding days).
+source: chokepoint_daily_trend is chokepoint_daily_activity extend {
+  view: transits_with_avg7 is {
+    group_by: period_start
+    aggregate: transits
+    calculate: transits_avg7 is avg_moving(transits, 6, 0)
+    order_by: period_start
+  }
+}
+
+// ---------------------------------------------------------------- statistical anomalies vs confirmed events
+
+#" STATISTICAL anomaly flags on daily chokepoint transits. NOT confirmed disruption events.
+#(agent) Method: each day's transits vs the previous 28 days (mean and standard deviation, sd floored at 1); flagged when |z| >= 3 and the difference is at least 3 transits and 20% of the baseline mean. `anomaly` is 'high' or 'low', else null.
+#(agent) A flag only says a day was unusual relative to its recent past. Never describe a flag as a disruption, closure or cause; confirmed events are in `disruptions` and are not linked to these flags.
+source: chokepoint_anomalies is duckdb.sql("""SELECT * EXCLUDE (date), date AS obs_date FROM chokepoint_anomalies""") include {
+  public: obs_date, transits, baseline_mean, baseline_sd, z_score, anomaly
+  internal: portid, baseline_days
+  private: *
+} extend {
+  join_one: chokepoint is chokepoints on portid = chokepoint.portid
+  dimension:
+    #" Chokepoint name.
+    chokepoint_name is chokepoint.chokepoint_name
+    #" Anomaly direction: 'high' (more transits than the recent baseline), 'low' (fewer) or null.
+    anomaly_direction is anomaly
+    #" Calendar year.
+    anomaly_year is year(obs_date)
+  measure:
+    #" Days flagged statistically unusual (not events).
+    anomaly_days is count() { where: anomaly is not null }
+    #" Days flagged 'low'.
+    low_days is count() { where: anomaly = 'low' }
+    #" Days flagged 'high'.
+    high_days is count() { where: anomaly = 'high' }
+    #" Days with a full 28-day baseline (days that could be tested).
+    testable_days is count() { where: baseline_days = 28 }
+}
+
+#" Port calls around CONFIRMED PortWatch events at their listed ports: the event window, the same dates one year earlier, and the 28 days before.
+#(agent) This is a descriptive comparison of port calls, not impact. It cannot separate the event from seasonality, holidays, other disruptions or data gaps. Say 'associated with', never 'caused by'.
+#(agent) Rates are calls per port-day over the same ports and comparable windows only; use the *_vs_* measures, not raw sums, to compare windows of different length.
+source: disruption_windows is duckdb.table('disruption_windows') include {
+  public: eventid, portid, from_date, to_date, window_complete
+  internal: days_event, calls_event, days_prior_year, calls_prior_year, days_pre28, calls_pre28
+  private: *
+} extend {
+  join_one: disruption is disruptions on eventid = disruption.eventid
+  join_one: port is ports on portid = port.portid
+  dimension:
+    #" Event name.
+    event_name is disruption.event_name
+    #" Event type label.
+    event_type is disruption.event_type
+    #" Port name.
+    port_name is port.port_name
+    #" Port country.
+    port_country is port.country
+    #" True when a full same-length window exists one year earlier.
+    has_prior_year is days_prior_year = days_event
+    #" True when all 28 days before the event are in the data.
+    has_pre28 is days_pre28 = 28
+  measure:
+    #" Event-port pairs.
+    event_port_pairs is count()
+    #" Distinct events.
+    events is count(eventid)
+    #" Calls per port-day in the event window.
+    # number="#,##0.00"
+    calls_per_day_event is calls_event.sum() / days_event.sum()
+    #" Calls per port-day in the same dates a year earlier (comparable rows only).
+    # number="#,##0.00"
+    calls_per_day_prior_year is calls_prior_year.sum() { where: has_prior_year } / days_prior_year.sum() { where: has_prior_year }
+    #" Calls per port-day in the event window, restricted to rows with a prior-year comparison.
+    # number="#,##0.00"
+    calls_per_day_event_py_rows is calls_event.sum() { where: has_prior_year } / days_event.sum() { where: has_prior_year }
+    #" Event-window rate versus same dates one year earlier. Association, not impact.
+    # percent
+    event_vs_prior_year is calls_per_day_event_py_rows / calls_per_day_prior_year - 1
+    #" Calls per port-day in the 28 days before the event (comparable rows only).
+    # number="#,##0.00"
+    calls_per_day_pre28 is calls_pre28.sum() { where: has_pre28 } / days_pre28.sum() { where: has_pre28 }
+    #" Event-window rate on rows with a 28-day pre-period.
+    # number="#,##0.00"
+    calls_per_day_event_pre_rows is calls_event.sum() { where: has_pre28 } / days_event.sum() { where: has_pre28 }
+    #" Event-window rate versus the 28 days before. Association, not impact.
+    # percent
+    event_vs_pre28 is calls_per_day_event_pre_rows / calls_per_day_pre28 - 1
 }

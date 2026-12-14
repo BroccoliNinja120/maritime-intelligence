@@ -72,3 +72,11 @@ gh 2.106.1 installed; private repo BroccoliNinja120/maritime-intelligence create
 - `python -I` hid user-site duckdb; scripts run with `python -P`.
 - ArcGIS DateOnly fields arrive as ISO strings, Date fields as epoch ms; extractor handles both.
 - CSV has quoted port names with commas (e.g. "Jimenez, Ozamis"): DuckDB needs explicit quote='"'.
+
+## Phase 1 (dashboard stage) decisions, 2026-12-14
+- **D-022 Events vs anomalies are separate objects.** Confirmed events = PortWatch `disruptions`; statistical flags = `chokepoint_anomalies` (28-day trailing z-score). Never joined, never worded as a disruption; a decline in calls is not evidence of one. Method in docs/METHODOLOGY.md.
+- **D-023 Country level is a regroup of port rows** (`country_monthly`), validated equal to port totals every month; `disruption_ports` now lists ports only, chokepoint ids moved to `disruption_chokepoints` (5 listed 'ports' were chokepoints).
+- **D-024 Event windows are descriptive**: event vs same dates a year earlier and vs previous 28 days, comparable pairs only; 85 of 132 events have ports.
+- **D-025 Coastline embedded**: Natural Earth 110m land (public domain) via world-atlas 2.0.2, one-time build download, 55 KB, inlined in dashboard components by scripts/embed_coastline.py; no runtime network calls.
+- **D-026 Hosted custom-dashboard check** runs as a private (admin-only) dashboard on the live dataset because preview publishing is disabled on the server (REPO_AUTHORING off); pending user approval of the publish.
+- New data files (data_meta, country_monthly, disruption_windows, chokepoint_anomalies; 1.2 MB total) are local only until the upload gate; `malloy-config.json` (remote) is NOT regenerated yet so the live model keeps working.

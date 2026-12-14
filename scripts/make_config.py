@@ -6,7 +6,8 @@ Tables are exposed as views so the model never contains paths or URLs.
 import argparse, json
 from pathlib import Path
 TABLES = ["ports", "chokepoints", "disruptions", "port_monthly", "port_weekly",
-          "chokepoint_monthly", "chokepoint_weekly", "chokepoint_daily"]
+          "chokepoint_monthly", "chokepoint_weekly", "chokepoint_daily",
+          "data_meta", "country_monthly", "disruption_windows", "chokepoint_anomalies"]
 a = argparse.ArgumentParser(); g = a.add_mutually_exclusive_group(required=True)
 g.add_argument("--remote"); g.add_argument("--local", action="store_true"); a = a.parse_args()
 root = Path(__file__).resolve().parent.parent

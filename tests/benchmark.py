@@ -88,7 +88,68 @@ Q = [
   "run: port_activity_vessel -> vessel_trend -> { where: vessel_type = 'tanker' and period_start = @2025-01-01  select: period_start, calls_by_type, calls_yoy_pct }",
   "with m as (select date_trunc('month',date) mo, sum(portcalls_tanker) c from pd where portid in (select portid from core) group by 1) "
   "select a.mo, a.c, a.c*1.0/b.c-1 from m a join m b on b.mo=a.mo-interval 1 year where a.mo=DATE '2025-01-01'"),
-]
+
+ # ---- Phase 1: country aggregation, baselines, anomalies, event windows, freshness (SQL written independently on RAW data)
+ ("Q19 country_activity total calls == raw total (no double counting)",
+  "run: country_activity -> { aggregate: calls }", "select sum(portcalls) from pd"),
+ ("Q20 top 5 countries by calls 2024 (country_activity)",
+  "run: country_activity -> { where: is_complete and period_year = 2024  group_by: country  aggregate: calls  order_by: calls desc  limit: 5 }",
+  "select p.country, sum(d.portcalls) c from pd d join ports p using(portid) where d.year=2024 group by 1 order by c desc limit 5"),
+ ("Q21 country est trade tonnes 2024, top 3 (country_activity)",
+  "run: country_activity -> { where: is_complete and period_year = 2024  group_by: country  aggregate: est_trade_tonnes  order_by: est_trade_tonnes desc  limit: 3 }",
+  "select p.country, sum(d.import)+sum(d.export) t from pd d join ports p using(portid) where d.year=2024 group by 1 order by t desc limit 3"),
+ ("Q22 ports_in_country Japan, Jan 2024",
+  "run: country_activity -> { where: country = 'Japan' and period_start = @2024-01-01  aggregate: ports_in_country }",
+  "select count(*) from ports where country='Japan'"),
+ ("Q23 China core-port calls YoY, Jun 2025 (country_trend)",
+  "run: country_views -> country_trend -> { where: country = 'China' and period_start = @2025-06-01  select: period_start, calls_core, calls_yoy_pct }",
+  "with m as (select date_trunc('month',d.date) mo, sum(d.portcalls) c from pd d join ports p using(portid) where p.country='China' and d.portid in (select portid from core) group by 1) "
+  "select a.mo, a.c, a.c*1.0/b.c-1 from m a join m b on b.mo=a.mo-interval 1 year where a.mo=DATE '2025-06-01'"),
+ ("Q24 country calls by vessel type, Germany 2024 tankers",
+  "run: country_activity -> { where: is_complete and period_year = 2024 and country = 'Germany'  aggregate: calls_tanker }",
+  "select sum(d.portcalls_tanker) from pd d join ports p using(portid) where d.year=2024 and p.country='Germany'"),
+ ("Q25 index vs 2019 average, Jun 2025 (core ports)",
+  "run: port_baseline -> index_vs_2019_core -> { where: period_start = @2025-06-01  select: period_start, calls_core, index_2019 }",
+  "select date '2025-06-01', (select sum(portcalls) from pd where portid in (select portid from core) and date_trunc('month',date)=DATE '2025-06-01'), "
+  "(select sum(portcalls) from pd where portid in (select portid from core) and year=2025 and month=6) * 100.0 / (select sum(portcalls)/12.0 from pd where portid in (select portid from core) and year=2019)"),
+ ("Q26 Suez 7-day average transits, 2026-12-06",
+  "run: chokepoint_daily_trend -> transits_with_avg7 -> { where: period_start = @2026-12-06  select: period_start, transits, transits_avg7 }",
+  "select date '2026-12-06', (select sum(n_total) from cd join chokes k using(portid) where k.portname is not null and date=DATE '2026-12-06'), "
+  "(select sum(n_total)/7.0 from cd where date between DATE '2026-11-30' and DATE '2026-12-06')"),
+ ("Q27 anomaly days 2024 (high/low), self-join recomputation",
+  "run: chokepoint_anomalies -> { where: anomaly_year = 2024  aggregate: high_days, low_days, testable_days }",
+  "with s as (select a.portid, a.date, a.n_total x, avg(b.n_total) mu, stddev_samp(b.n_total) sd, count(*) n from cd a join cd b on a.portid=b.portid and b.date between a.date - 28 and a.date - 1 "
+  "where a.year=2024 group by a.portid, a.date, a.n_total), z as (select *, (x-mu)/greatest(sd,1.0) z from s where n=28) "
+  "select count(*) filter (abs(z)>=3 and abs(x-mu)>=greatest(3,0.2*mu) and z>0), count(*) filter (abs(z)>=3 and abs(x-mu)>=greatest(3,0.2*mu) and z<0), count(*) from z"),
+ ("Q28 event-port pairs and events with windows (ports only)",
+  "run: disruption_windows -> { aggregate: event_port_pairs, events }",
+  "with e as (select eventid, trim(unnest(string_split(affectedports,';'))) p from dis where affectedports is not null) "
+  "select count(*), count(distinct eventid) from e where p in (select portid from ports)"),
+ ("Q29 event vs prior-year rate (comparable pairs only)",
+  "run: disruption_windows -> { aggregate: event_vs_prior_year }",
+  "with e as (select eventid, trim(unnest(string_split(affectedports,';'))) p, fromdate f, todate t from dis where affectedports is not null), "
+  "x as (select e.eventid, e.p, e.f, e.t, "
+  "(select sum(portcalls) from pd where portid=e.p and date between e.f and e.t) ev, (select count(*) from pd where portid=e.p and date between e.f and e.t) evd, "
+  "(select sum(portcalls) from pd where portid=e.p and date between e.f - interval 1 year and e.t - interval 1 year) py, "
+  "(select count(*) from pd where portid=e.p and date between e.f - interval 1 year and e.t - interval 1 year) pyd from e where e.p in (select portid from ports)) "
+  "select (sum(ev)*1.0/sum(evd)) / (sum(py)*1.0/sum(pyd)) - 1 from x where pyd = evd"),
+ ("Q30 event vs 28-day-before rate (comparable pairs only)",
+  "run: disruption_windows -> { aggregate: event_vs_pre28 }",
+  "with e as (select eventid, trim(unnest(string_split(affectedports,';'))) p, fromdate f, todate t from dis where affectedports is not null), "
+  "x as (select e.p, (select sum(portcalls) from pd where portid=e.p and date between e.f and e.t) ev, (select count(*) from pd where portid=e.p and date between e.f and e.t) evd, "
+  "(select sum(portcalls) from pd where portid=e.p and date between e.f - 28 and e.f - 1) pre, "
+  "(select count(*) from pd where portid=e.p and date between e.f - 28 and e.f - 1) pred from e where e.p in (select portid from ports)) "
+  "select (sum(ev)*1.0/sum(evd)) / (sum(pre)*1.0/sum(pred)) - 1 from x where pred = 28"),
+ ("Q31 data freshness: data end, last complete month, last complete week",
+  "run: data_meta -> { select: port_data_end, last_complete_month, last_complete_week, chokepoint_data_end }",
+  "select max(date), (select max(date_trunc('month',date)::date) from pd where date_trunc('month',date)::date + interval 1 month - interval 1 day <= (select max(date) from pd)), "
+  "(select max(date_trunc('week',date)::date) from pd where date_trunc('week',date)::date + 6 <= (select max(date) from pd)), (select max(date) from cd) from pd"),
+ ("Q32 disruption_ports counts ports only (chokepoint ids excluded)",
+  "run: disruption_ports -> { aggregate: affected_ports }",
+  "select count(distinct p) from (select trim(unnest(string_split(affectedports,';'))) p from dis where affectedports is not null) where p like 'port%'"),
+ ("Q33 disruption_chokepoints distinct chokepoints",
+  "run: disruption_chokepoints -> { aggregate: affected_chokepoints }",
+  "select count(distinct p) from (select trim(unnest(string_split(affectedports,';'))) p from dis where affectedports is not null) where p like 'chokepoint%'"),]
 
 def rows(res): return [list(r.values()) for r in res]
 bad = 0
@@ -101,4 +162,23 @@ for name, mq, sql in Q:
     bad += not ok
     print("PASS" if ok else "FAIL", name)
     if not ok: print("   malloy:", str(m)[:300], "\n   sql:   ", str(s)[:300])
-print(f"{len(Q)-bad}/{len(Q)} passed"); sys.exit(1 if bad else 0)
+
+# Malloy-vs-Malloy consistency: country and port groupings must agree exactly, every year (no double counting)
+tot = len(Q)
+for nm, mp, mc in [("C1 calls by year: port_activity == country_activity",
+    "run: port_activity -> { group_by: period_year aggregate: calls, est_import_tonnes, est_export_tonnes order_by: period_year }",
+    "run: country_activity -> { group_by: period_year aggregate: calls, est_import_tonnes, est_export_tonnes order_by: period_year }"),
+   ("C2 core calls by region-year: port_activity == country_activity",
+    "run: port_activity -> { group_by: region, period_year aggregate: calls_core order_by: region, period_year }",
+    "run: country_activity -> { group_by: region, period_year aggregate: calls_core order_by: region, period_year }"),
+   ("C3 per-country calls 2025: port_activity == country_activity",
+    "run: port_activity -> { where: period_year = 2025  group_by: iso3 aggregate: calls order_by: iso3 }",
+    "run: country_activity -> { where: period_year = 2025  group_by: iso3 aggregate: calls order_by: iso3 }")]:
+    tot += 1
+    try:
+        a, b = rows(malloy(mp)), rows(malloy(mc)); ok = a == b and len(a) > 0
+    except Exception as e:
+        ok, a, b = False, f"ERR {e}", None
+    bad += not ok; print("PASS" if ok else "FAIL", nm)
+    if not ok: print("   port:", str(a)[:200], "\n   country:", str(b)[:200])
+print(f"{tot-bad}/{tot} passed"); sys.exit(1 if bad else 0)

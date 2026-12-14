@@ -12,6 +12,9 @@ for n in ("port_daily", "chokepoint_daily", "ports", "chokepoints"):
     c.execute(f"CREATE VIEW {n} AS SELECT * FROM '{(C/(n+'.parquet')).as_posix()}'")
 for n in ("port_weekly", "port_monthly", "chokepoint_weekly", "chokepoint_monthly"):
     c.execute(f"CREATE VIEW {n} AS SELECT * FROM '{(C/(n+'.parquet')).as_posix()}'")
+for n in ("country_monthly", "disruption_windows", "chokepoint_anomalies", "data_meta"):
+    c.execute(f"CREATE VIEW {n} AS SELECT * FROM '{(C/(n+'.parquet')).as_posix()}'")
+c.execute(f"CREATE VIEW disruptions AS SELECT * FROM '{(R/'disruptions.parquet').as_posix()}'")
 one = lambda s: c.sql(s).fetchall()[0][0]
 man = json.loads((R / "manifest.json").read_text())["layers"]
 T = lambda p, v: "".join(f"{p}_{x}+" for x in v)[:-1]
@@ -33,6 +36,19 @@ checks = [
  ("monthly import == daily import", one("select (select sum(import) from port_monthly)-(select sum(import) from port_daily)"), 0),
  ("choke monthly transits == daily", one("select (select sum(n_total) from chokepoint_monthly)-(select sum(n_total) from chokepoint_daily)"), 0),
  ("ports table unique portid", one("select count(*)-count(distinct portid) from ports"), 0),
+ ("country_monthly calls == port_monthly calls", one("select (select sum(portcalls) from country_monthly)-(select sum(portcalls) from port_monthly)"), 0),
+ ("country_monthly tonnes == port_monthly tonnes", one("select (select sum(import)+sum(export) from country_monthly)-(select sum(import)+sum(export) from port_monthly)"), 0),
+ ("country_monthly ports per month == port_monthly rows", one("select (select sum(n_ports) from country_monthly)-(select count(*) from port_monthly)"), 0),
+ ("country_monthly core calls == port core calls", one("select (select sum(portcalls_core) from country_monthly)-(select sum(m.portcalls) from port_monthly m join ports using(portid) where core_port)"), 0),
+ ("every port has an ISO3 country", one("select count(*) from ports where ISO3 is null"), 0),
+ ("country_monthly: no month differs from port_monthly", one("select count(*) from (select month_start, sum(portcalls) c from country_monthly group by 1) a join (select month_start, sum(portcalls) c from port_monthly group by 1) b using(month_start) where a.c<>b.c"), 0),
+ ("windows: unique event-port pairs", one("select count(*)-count(distinct (eventid,portid)) from disruption_windows"), 0),
+ ("windows: all pairs are known ports", one("select count(*) from disruption_windows where portid not in (select portid from ports)"), 0),
+ ("windows: pairs == raw event-port pairs that are ports", one("select (select count(*) from disruption_windows)-(select count(*) from (select trim(unnest(string_split(affectedports,';'))) p from disruptions where affectedports is not null) where p like 'port%')"), 0),
+ ("anomalies: one row per chokepoint-day", one("select (select count(*) from chokepoint_anomalies)-(select count(*) from chokepoint_daily)"), 0),
+ ("anomalies: flag values valid", one("select count(*) from chokepoint_anomalies where anomaly is not null and anomaly not in ('high','low')"), 0),
+ ("anomalies: no flag without a full 28-day baseline", one("select count(*) from chokepoint_anomalies where anomaly is not null and baseline_days<>28"), 0),
+ ("data_meta: single complete row", one("select count(*) from data_meta where port_data_end is null or last_complete_month is null or extracted_utc is null"), 0),
  ("no date gaps per port (days == span)", one("select count(*) from (select portid, count(*) n, max(date)-min(date)+1 s from port_daily group by 1) where n<>s"), 0),
 ]
 bad = 0
