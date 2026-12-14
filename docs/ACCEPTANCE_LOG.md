@@ -67,3 +67,22 @@ Reported by the admin in Chrome: Chokepoint Monitoring, Port Intelligence, Suppl
 
 ### Acceptance status
 NOT COMPLETE. Awaiting the admin's manual verification of the hosted v8 dashboards (all four), interactive filters, and non-admin access (docs/ACCEPTANCE_CHECKLIST.md). Items in 'Still requires manual testing' above remain open; V2 (clipped axis end / China bar) must be re-checked on the live site.
+
+## Admin manual review of hosted v8 (2026-12-14) - MANUALLY VERIFIED ON HOSTED v8
+Reviewed by the admin in Chrome (desktop). All four dashboards and the internal map diagnostic were reviewed.
+- All four production dashboards load and render successfully.
+- Dashboard navigation works. Interactive filters work. Tooltips work.
+- World maps and country-level maps render. Unicode names (Türkiye) display correctly in the reviewed charts.
+- Internal `map_check` loads: loading=false, ports=1500, error=none.
+- BAVI-26 is selected as the default disruption event under the unfiltered selection.
+- Default KPI values visually confirmed and equal to the benchmarks:
+  - Global Maritime Overview: Nov 2026 core-port calls 140,543; monthly YoY -6.2%; last 12 vs previous 12 -4.7%; index vs 2019 94; est. trade tonnes 1.92 bn; tonnes YoY -5.7%.
+  - Chokepoint Monitoring (Suez Canal): Nov transits 1,349; YoY +4.7%; 7-day average 48; index vs 2023 60; est. capacity 57.1 million tonnes; unusual days 1.
+  - Port Intelligence (Rotterdam): calls 29,927 (-0.9%); est. tonnes 342.6 million (-3.2%); import share 73%; rank #1 in country, #7 worldwide; index vs 2019 82.
+  - Supply Chain Disruptions: 132 events; 280 distinct ports; average duration 18.3 days; 44 events without ports; latest event 14 Aug 2026; BAVI-26: 37 ports compared, 2.78 calls per port-day, -35.6% vs same dates a year earlier, -29.9% vs previous 28 days.
+
+### Defects reported on hosted v8 (to fix in v9; NOT yet fixed or verified)
+- Disruptions country-ranking chart still clipped on the hosted page: ticks visible only at 0, 5, 10, 15; China (21) appears to end near 19.5. Data is correct (benchmark Q47, connector). Same kind of clipping seen in Overview 'Port calls by vessel type' and Port Intelligence 'Last 26 weeks'.
+- Overview regional YoY axis shows month names without year; heatmap cells can read -0%.
+- Chokepoint Monitoring: world map small inside a wide card; vessel-type card stretched next to the tall table; anomaly legend title truncated.
+- Port Intelligence: coastline coarse at country zoom; peer table mixes '342.6 m', '1.2 m', '265,827'.
