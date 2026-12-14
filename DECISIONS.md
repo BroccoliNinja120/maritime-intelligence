@@ -80,3 +80,4 @@ gh 2.106.1 installed; private repo BroccoliNinja120/maritime-intelligence create
 - **D-025 Coastline embedded**: Natural Earth 110m land (public domain) via world-atlas 2.0.2, one-time build download, 55 KB, inlined in dashboard components by scripts/embed_coastline.py; no runtime network calls.
 - **D-026 Hosted custom-dashboard check** runs as a private (admin-only) dashboard on the live dataset because preview publishing is disabled on the server (REPO_AUTHORING off); pending user approval of the publish.
 - New data files (data_meta, country_monthly, disruption_windows, chokepoint_anomalies; 1.2 MB total) are local only until the upload gate; `malloy-config.json` (remote) is NOT regenerated yet so the live model keeps working.
+- D-026 outcome: hosted check passed; live dataset is v3 (main@1198cd1). Rollback: `git checkout rollback-live-v2` then `malloyyo publish prod` (bucket keeps the 8 original files; the 4 new ones are additive).
