@@ -19,7 +19,7 @@ CREATE VIEW core AS SELECT portid FROM pd GROUP BY portid HAVING min(date) FILTE
 """)
 
 def malloy(q):
-    r = subprocess.run(["node", "scripts/malloy_run.cjs", MODEL, q], cwd=ROOT, capture_output=True, text=True, timeout=300)
+    r = subprocess.run(["node", "scripts/malloy_run.cjs", MODEL, q], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=300)
     if r.returncode: raise RuntimeError(r.stderr.strip()[:400])
     return json.loads(r.stdout)
 
@@ -226,6 +226,12 @@ Q = [
   "with d as (select eventid, country from dis where eventtype = 'TC' and year(fromdate) = 2023), t as (select eventid, trim(unnest(regexp_split_to_array(coalesce(country,''),'[;,]'))) c from d), "
   "n as (select eventid, case c when 'Viet Nam' then 'Vietnam' when 'Taiwan' then 'Taiwan Province of China' when 'Hong Kong Special Administrative Region' then 'Hong Kong SAR' when 'Macao Special Administrative Region' then 'Macao SAR' when 'Democratic Republic of Congo' then 'Democratic Republic of the Congo' when '' then 'No country listed' else c end c from t) "
   "select c, count(distinct eventid) n from n group by 1 order by n desc, c limit 10"),
+ ("Q49 Accented place names are stored correctly (Réunion, Türkiye, Curaçao, Côte d'Ivoire): exact strings and port counts",
+  "run: ports -> { where: country = 'R\u00e9union' or country = 'T\u00fcrkiye' or country = 'Cura\u00e7ao' or country = 'C\u00f4te d\\'Ivoire'  group_by: country  aggregate: n is count()  order_by: country }",
+  "select country, count(*) from ports where country in (chr(233) || 'x', 'R' || chr(233) || 'union', 'T' || chr(252) || 'rkiye', 'Cura' || chr(231) || 'ao', 'C' || chr(244) || 'te d''Ivoire') and country <> chr(233) || 'x' group by 1 order by 1"),
+ ("Q50 No Unicode replacement characters (U+FFFD) in any country or port name",
+  "run: ports -> { where: country ~ r'\ufffd' or port_name ~ r'\ufffd'  aggregate: n is count() }",
+  "select count(*) from ports where country like '%' || chr(65533) || '%' or portname like '%' || chr(65533) || '%'"),
 ]
 
 def rows(res): return [list(r.values()) for r in res]

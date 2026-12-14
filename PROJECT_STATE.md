@@ -40,3 +40,6 @@ v7 live (main@8ab6a7e), rollback tag rollback-live-v6. Health ok, 49/49 hosted b
 
 ## Update (2026-12-14, acceptance round 1)
 Live is v7. Local v8 candidate (UI/map fixes, Q47/Q48; 51/51) committed, NOT published. Findings in docs/ACCEPTANCE_LOG.md. Waiting: admin approval to publish v8, then manual live checks (Overview, non-admin, filters).
+
+## Update (2026-12-14, v8 live)
+v8 live (main@7202a6a), tags rollback-live-v6/v7. 53/53 hosted benchmarks, connector parity, country ranking confirmed. Encoding check: no defect. Acceptance NOT complete: waiting for admin manual checks (four dashboards, filters, non-admin).

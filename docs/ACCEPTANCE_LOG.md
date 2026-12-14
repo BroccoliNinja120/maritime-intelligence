@@ -49,4 +49,21 @@ Reported by the admin in Chrome: Chokepoint Monitoring, Port Intelligence, Suppl
 ### Remaining known issues (P3)
 - Long country names on phones are ellipsised.
 - Overview ports map in a half-width card is small (kept; 1,500 bubbles).
-- Mojibake in a few place names (Reunion, Turkiye) comes from the PortWatch export.
+- (Withdrawn) Earlier note about garbled place names was a false alarm, see 'v8 deployment' below.
+
+## v8 deployment (live, main@7202a6a, 2026-12-14) - automated checks
+- Rollback tags: rollback-live-v2, rollback-live-v6, rollback-live-v7 (v7 = 8ab6a7e).
+- Health ok; dataset version 8 compiled. 53/53 benchmarks pass against HOSTED data (51 earlier + Q49, Q50 below).
+- Connector parity with v7: BAVI-26 window identical (37 ports, 2.7813, -35.65%, -29.93%).
+- Dashboard country-ranking query on the live connector: China 21, India 15, Philippines 13, then Afghanistan, Mexico, Mozambique, Taiwan Province of China, Vietnam 9 each, United States 8, Madagascar 5. Matches Q47.
+- VM e2-micro (CPU 5-min max, last hour): 21-44% in normal use; 107-114% for about 10 minutes while publish and benchmarks ran (shared-core burst); warm queries 0.05-0.4 s. No resources added.
+
+### Encoding investigation (Reunion, Turkiye)
+- Result: NO data defect. Raw, curated and hosted data hold correct UTF-8 (Reunion is bytes 52 C3 A9 75 6E 69 6F 6E); no U+FFFD replacement character exists in any text column of ports, disruptions or chokepoints; the hosted connector returns Türkiye (38 ports), Côte d'Ivoire (3), Curaçao (3), Réunion (1) correctly, and the Overview chart renders Türkiye correctly.
+- Cause of my earlier false alarm: the Windows console (cp1252) displayed accented characters as the replacement symbol.
+- Real bug found and fixed in the TEST HARNESS: tests/benchmark.py decoded Node's UTF-8 output with the Windows code page, so any non-ASCII comparison failed. It now decodes as UTF-8. Q49 (exact accented names and counts) and Q50 (no U+FFFD in country or port names) guard against a real problem in future.
+- No data-processing change, no change to identifiers or aggregation, no re-upload needed.
+- If the admin still sees garbled names in a browser, it is a browser/font issue; please send a screenshot and the dashboard name.
+
+### Acceptance status
+NOT COMPLETE. Awaiting the admin's manual verification of the hosted v8 dashboards (all four), interactive filters, and non-admin access (docs/ACCEPTANCE_CHECKLIST.md). Items in 'Still requires manual testing' above remain open; V2 (clipped axis end / China bar) must be re-checked on the live site.
