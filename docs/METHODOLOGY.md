@@ -13,7 +13,7 @@ Every number in the dashboards comes from a named Malloy measure over these tabl
 Trend, YoY and baseline views drop partial periods (`is_complete`). Current partials: December 2026 (month) and the last two weeks. Dashboards read `data_meta` for data end, last complete month/week and extraction time. See `DATA_QUALITY.md`.
 
 ## Comparison methods
-- **YoY:** value / value of the same month (or week) one year earlier, minus 1, over complete periods; reported on the core set.
+- **YoY:** value / value of the same month (or week) one year earlier, minus 1, over complete periods; reported on the core set. The prior-year value is stored per entity (`lag` over each port, country, chokepoint or port x vessel type in the data layer) and summed, so YoY is correct for any grouping and filter. Malloy's own `lag()` window is NOT partitioned by group_by fields: it silently reads across groups when several groups are returned, so it is used only for single-series views.
 - **2019 baseline index:** core calls divided by the 2019 monthly average, times 100. The index compares to one reference year (2019) and says nothing about cause. The view must contain all years (filter afterwards).
 - **Trailing 7-day average:** current day plus the previous six; the first days of a series use fewer days.
 - **Rank:** Malloy `rank()` over the displayed ordering, within the selected period and filters.
@@ -33,3 +33,8 @@ For each confirmed event and each listed *port*: calls per port-day (a) in the e
 
 ## Known limits
 No waiting time, delay, cargo value or cause data; PortWatch revises recent days; disruptions end about 3.5 months before port data; alert level is almost always RED so it is not used; the 2019 baseline index and YoY cannot be computed for periods before the data starts.
+
+## Dashboards (Phase 2)
+- **Global Maritime Overview** and **Chokepoint Monitoring** are custom React dashboards (`dashboards_src/*.src.jsx` built by `scripts/build_dashboards.py` into `datasets/maritime/dashboards/`). Every query a dashboard runs is checked against SQL where it carries a calculation (benchmarks Q34-Q40).
+- Client-side arithmetic is limited to: sums of 12 monthly core-call values for 'last 12 vs the 12 before', shares of vessel types, and colour scales. Everything else is a Malloy measure.
+- Tooltips and legends: the dashboard runtime has no tooltip handler, so charts carry their tooltip text in the mark and show it in a custom box. Every bubble map has a size legend.

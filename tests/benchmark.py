@@ -62,7 +62,7 @@ Q = [
   "union all select 'general_cargo', export_general_cargo, portid, year from pd union all select 'roro', export_roro, portid, year from pd "
   "union all select 'tanker', export_tanker, portid, year from pd) where year=2024 and portid in (select portid from core) group by 1 order by 1"),
  ("Q10 Suez transits Jan 2023 vs Jan 2024 (+YoY)",
-  "run: chokepoint_activity -> monthly_transits -> { where: chokepoint_name = 'Suez Canal' and period_start >= @2023-01-01 and period_start <= @2024-01-01 and month(period_start) = 1  select: period_start, transits }",
+  "run: chokepoint_activity -> monthly_transits -> { where: chokepoint_name = 'Suez Canal' and period_start >= @2023-01-01 and period_start <= @2024-01-01 and month(period_start) = 1  select: period_start, transits  order_by: period_start }",
   "select date_trunc('month',date), sum(n_total) from cd join chokes k using(portid) where k.portname='Suez Canal' and month=1 and year in (2023,2024) group by 1 order by 1"),
  ("Q11 busiest 3 chokepoints by transits 2025",
   "run: chokepoint_activity -> { where: is_complete and period_start >= @2025-01-01 and period_start <= @2025-12-01  group_by: chokepoint_name  aggregate: transits  order_by: transits desc  limit: 3 }",
@@ -112,10 +112,10 @@ Q = [
   "run: port_baseline -> index_vs_2019_core -> { where: period_start = @2025-06-01  select: period_start, calls_core, index_2019 }",
   "select date '2025-06-01', (select sum(portcalls) from pd where portid in (select portid from core) and date_trunc('month',date)=DATE '2025-06-01'), "
   "(select sum(portcalls) from pd where portid in (select portid from core) and year=2025 and month=6) * 100.0 / (select sum(portcalls)/12.0 from pd where portid in (select portid from core) and year=2019)"),
- ("Q26 Suez 7-day average transits, 2026-12-06",
-  "run: chokepoint_daily_trend -> transits_with_avg7 -> { where: period_start = @2026-12-06  select: period_start, transits, transits_avg7 }",
-  "select date '2026-12-06', (select sum(n_total) from cd join chokes k using(portid) where k.portname is not null and date=DATE '2026-12-06'), "
-  "(select sum(n_total)/7.0 from cd where date between DATE '2026-11-30' and DATE '2026-12-06')"),
+ ("Q26 Suez 7-day average transits, 2026-12-06 (per-chokepoint, filter in later stage)",
+  "run: chokepoint_daily_trend -> transits_with_avg7 -> { where: chokepoint_name = 'Suez Canal' and period_start = @2026-12-06  select: period_start, transits, transits_avg7 }",
+  "select date '2026-12-06', (select n_total from cd join chokes k using(portid) where k.portname='Suez Canal' and date=DATE '2026-12-06'), "
+  "(select sum(n_total)/7.0 from cd join chokes k using(portid) where k.portname='Suez Canal' and date between DATE '2026-11-30' and DATE '2026-12-06')"),
  ("Q27 anomaly days 2024 (high/low), self-join recomputation",
   "run: chokepoint_anomalies -> { where: anomaly_year = 2024  aggregate: high_days, low_days, testable_days }",
   "with s as (select a.portid, a.date, a.n_total x, avg(b.n_total) mu, stddev_samp(b.n_total) sd, count(*) n from cd a join cd b on a.portid=b.portid and b.date between a.date - 28 and a.date - 1 "
@@ -149,7 +149,42 @@ Q = [
   "select count(distinct p) from (select trim(unnest(string_split(affectedports,';'))) p from dis where affectedports is not null) where p like 'port%'"),
  ("Q33 disruption_chokepoints distinct chokepoints",
   "run: disruption_chokepoints -> { aggregate: affected_chokepoints }",
-  "select count(distinct p) from (select trim(unnest(string_split(affectedports,';'))) p from dis where affectedports is not null) where p like 'chokepoint%'"),]
+  "select count(distinct p) from (select trim(unnest(string_split(affectedports,';'))) p from dis where affectedports is not null) where p like 'chokepoint%'"),
+ # ---- Phase 2: grouped YoY (no cross-group leakage) and the exact queries used by dashboards
+ ("Q34 YoY by region, Nov 2026, ALL regions at once (region_trend)",
+  "run: port_activity -> region_trend -> { where: period_start = @2026-11-01  select: region, calls_core, calls_yoy_pct  order_by: region }",
+  "with m as (select p.continent r, date_trunc('month',d.date) mo, sum(d.portcalls) c from pd d join ports p using(portid) where d.portid in (select portid from core) group by 1,2) "
+  "select a.r, a.c, a.c*1.0/b.c-1 from m a join m b on b.r=a.r and b.mo=a.mo-interval 1 year where a.mo=DATE '2026-11-01' order by 1"),
+ ("Q35 YoY by vessel type, Jan 2025, ALL types at once (vessel_trend)",
+  "run: port_activity_vessel -> vessel_trend -> { where: period_start = @2025-01-01  select: vessel_type, calls_by_type, calls_yoy_pct  order_by: vessel_type }",
+  "with m as (select 'container' t, date_trunc('month',date) mo, sum(portcalls_container) c from pd where portid in (select portid from core) group by 2 "
+  "union all select 'dry_bulk', date_trunc('month',date), sum(portcalls_dry_bulk) from pd where portid in (select portid from core) group by 2 "
+  "union all select 'general_cargo', date_trunc('month',date), sum(portcalls_general_cargo) from pd where portid in (select portid from core) group by 2 "
+  "union all select 'roro', date_trunc('month',date), sum(portcalls_roro) from pd where portid in (select portid from core) group by 2 "
+  "union all select 'tanker', date_trunc('month',date), sum(portcalls_tanker) from pd where portid in (select portid from core) group by 2) "
+  "select a.t, a.c, a.c*1.0/b.c-1 from m a join m b on b.t=a.t and b.mo=a.mo-interval 1 year where a.mo=DATE '2025-01-01' order by 1"),
+ ("Q36 YoY core calls for three countries at once, Jun 2025 (country_trend)",
+  "run: country_views -> country_trend -> { where: period_start = @2025-06-01 and country in ('China','Germany','Japan')  select: country, calls_core, calls_yoy_pct  order_by: country }",
+  "with m as (select p.country r, date_trunc('month',d.date) mo, sum(d.portcalls) c from pd d join ports p using(portid) where d.portid in (select portid from core) and p.country in ('China','Germany','Japan') group by 1,2) "
+  "select a.r, a.c, a.c*1.0/b.c-1 from m a join m b on b.r=a.r and b.mo=a.mo-interval 1 year where a.mo=DATE '2025-06-01' order by 1"),
+ ("Q37 YoY transits for three chokepoints at once, Nov 2026 (monthly_transits)",
+  "run: chokepoint_activity -> monthly_transits -> { where: period_start = @2026-11-01 and chokepoint_name in ('Suez Canal','Panama Canal','Strait of Hormuz')  select: chokepoint_name, transits, transits_yoy_pct  order_by: chokepoint_name }",
+  "with m as (select k.portname r, date_trunc('month',date) mo, sum(n_total) c from cd join chokes k using(portid) where k.portname in ('Suez Canal','Panama Canal','Strait of Hormuz') group by 1,2) "
+  "select a.r, a.c, a.c*1.0/b.c-1 from m a join m b on b.r=a.r and b.mo=a.mo-interval 1 year where a.mo=DATE '2026-11-01' order by 1"),
+ ("Q38 est trade tonnes YoY, core ports, Nov 2026 (yoy_trade_tonnes_core)",
+  "run: port_activity -> { where: is_complete and period_start = @2026-11-01  aggregate: yoy_trade_tonnes_core }",
+  "with m as (select date_trunc('month',date) mo, sum(import)+sum(export) c from pd where portid in (select portid from core) group by 1) "
+  "select a.c*1.0/b.c-1 from m a join m b on b.mo=a.mo-interval 1 year where a.mo=DATE '2026-11-01'"),
+ ("Q39 Overview dashboard query (Europe): latest row index, YoY calls, YoY tonnes",
+  "run: port_baseline -> { where: is_complete and is_core_port and region = 'Europe'  group_by: period_start  aggregate: calls_core  aggregate: trade_core is est_import_tonnes_core + est_export_tonnes_core  aggregate: index_2019 is calls_core / (all(calls_core_2019) / 12) * 100  aggregate: calls_yoy_pct is yoy_calls_core, trade_yoy_pct is yoy_trade_tonnes_core  order_by: period_start desc  limit: 1 }",
+  "with m as (select date_trunc('month',d.date) mo, sum(d.portcalls) c, sum(d.import)+sum(d.export) t from pd d join ports p using(portid) where d.portid in (select portid from core) and p.continent='Europe' and date_trunc('month',d.date)::date + interval 1 month - interval 1 day <= (select max(date) from pd) group by 1), "
+  "b as (select sum(c)/12.0 base from m where year(mo)=2019) "
+  "select a.mo, a.c, a.t, a.c/(select base from b)*100, a.c*1.0/p.c-1, a.t*1.0/p.t-1 from m a join m p on p.mo=a.mo-interval 1 year where a.mo=(select max(mo) from m)"),
+ ("Q40 Chokepoint dashboard query: Suez Nov 2026 transits, index vs 2023, capacity YoY",
+  "run: chokepoint_activity -> { where: is_complete and chokepoint_name = 'Suez Canal'  group_by: period_start  aggregate: transits, est_transit_capacity_tonnes  aggregate: index_2023 is transits / (all(transits_2023) / 12) * 100  aggregate: capacity_yoy_pct is yoy_capacity  order_by: period_start desc  limit: 1 }",
+  "with m as (select date_trunc('month',date) mo, sum(n_total) t, sum(capacity) cap from cd join chokes k using(portid) where k.portname='Suez Canal' and date_trunc('month',date)::date + interval 1 month - interval 1 day <= (select max(date) from cd) group by 1) "
+  "select a.mo, a.t, a.cap, a.t/(select sum(t)/12.0 from m where year(mo)=2023)*100, a.cap*1.0/p.cap-1 from m a join m p on p.mo=a.mo-interval 1 year where a.mo=(select max(mo) from m)"),
+]
 
 def rows(res): return [list(r.values()) for r in res]
 bad = 0

@@ -1,0 +1,11 @@
+##! experimental.access_modifiers
+import "../model.malloy"
+
+#" Chokepoint Monitoring: transits, 2023 index, statistical anomaly flags and a world map. Custom layout in chokepoints.jsx.
+# artifact { title="Chokepoint Monitoring" }
+query: chokepoints_overview is chokepoint_activity -> {
+  where: is_complete
+  group_by: chokepoint_name
+  aggregate: transits
+  order_by: transits desc
+}

@@ -33,12 +33,16 @@ source: ports is duckdb.table('ports') include {
 #(agent) The first and last periods are partial (`is_complete` = false). Filter `where: is_complete` for any trend or comparison.
 #(agent) PortWatch coverage grew over time. For global/regional totals or growth rates use the `*_core` measures or `where: is_core_port`.
 source: port_facts is duckdb.sql("""
-  SELECT 'month' AS grain, month_start AS period_start, * EXCLUDE (month_start) RENAME ("import" AS tonnes_in, "export" AS tonnes_out) FROM port_monthly
+  SELECT 'month' AS grain, month_start AS period_start, * EXCLUDE (month_start) RENAME ("import" AS tonnes_in, "export" AS tonnes_out),
+         lag(portcalls, 12) OVER (PARTITION BY portid ORDER BY month_start) AS portcalls_py,
+         lag("import" + "export", 12) OVER (PARTITION BY portid ORDER BY month_start) AS tonnes_py FROM port_monthly
   UNION ALL BY NAME
-  SELECT 'week' AS grain, week_start AS period_start, * EXCLUDE (week_start) RENAME ("import" AS tonnes_in, "export" AS tonnes_out) FROM port_weekly
+  SELECT 'week' AS grain, week_start AS period_start, * EXCLUDE (week_start) RENAME ("import" AS tonnes_in, "export" AS tonnes_out),
+         lag(portcalls, 52) OVER (PARTITION BY portid ORDER BY week_start) AS portcalls_py,
+         lag("import" + "export", 52) OVER (PARTITION BY portid ORDER BY week_start) AS tonnes_py FROM port_weekly
 """) include {
   public: portid, period_start, is_complete, n_days
-  internal: grain, portcalls, tonnes_in, tonnes_out
+  internal: grain, portcalls, tonnes_in, tonnes_out, portcalls_py, tonnes_py
   private: *
 } extend {
   join_one: port is ports on portid = port.portid
@@ -85,6 +89,18 @@ source: port_facts is duckdb.sql("""
     ports_covered is count(portid)
     #" Latest period start among complete periods.
     latest_complete_period is period_start.max() { where: is_complete }
+    #" Port calls in the same month one year earlier (week: 52 weeks earlier), computed per port so it is correct for any grouping.
+    # number="#,##0"
+    calls_prev_year is portcalls_py.sum()
+    #" Year-on-year change in port calls (all ports in the selection). Use with `where: is_complete`; null when the earlier period is missing.
+    # percent
+    yoy_calls is calls / calls_prev_year - 1
+    #" Year-on-year change in port calls at core ports only; use for growth.
+    # percent
+    yoy_calls_core is calls_core / (calls_prev_year { where: is_core_port }) - 1
+    #" Year-on-year change in ESTIMATED import plus export tonnes, core ports.
+    # percent
+    yoy_trade_tonnes_core is (est_import_tonnes_core + est_export_tonnes_core) / (tonnes_py.sum() { where: is_core_port }) - 1
 }
 
 #" Monthly port calls and ESTIMATED import/export tonnes by port, country and region, with year-on-year views.
@@ -122,7 +138,7 @@ source: port_activity is port_facts extend {
     group_by: region, period_start
     aggregate: calls_core
     # percent
-    calculate: calls_yoy_pct is calls_core / lag(calls_core, 12) - 1
+    aggregate: calls_yoy_pct is yoy_calls_core
     order_by: region, period_start
   }
 
@@ -176,15 +192,16 @@ source: port_activity_weekly is port_facts extend {
 #(agent) Grain: port x month x vessel_type. Use it whenever the question splits by vessel type. Do not add vessel types to `port_activity` totals.
 #(agent) Estimated tonnes are modelled, not customs data. Filter `is_complete` for comparisons.
 source: port_activity_vessel is duckdb.sql("""
+  SELECT *, lag(calls, 12) OVER (PARTITION BY portid, vessel_type ORDER BY period_start) AS calls_py FROM (
   SELECT portid, month_start AS period_start, is_complete, 'container' AS vessel_type,
          portcalls_container AS calls, import_container AS imp, export_container AS exp FROM port_monthly
   UNION ALL SELECT portid, month_start, is_complete, 'dry_bulk', portcalls_dry_bulk, import_dry_bulk, export_dry_bulk FROM port_monthly
   UNION ALL SELECT portid, month_start, is_complete, 'general_cargo', portcalls_general_cargo, import_general_cargo, export_general_cargo FROM port_monthly
   UNION ALL SELECT portid, month_start, is_complete, 'roro', portcalls_roro, import_roro, export_roro FROM port_monthly
-  UNION ALL SELECT portid, month_start, is_complete, 'tanker', portcalls_tanker, import_tanker, export_tanker FROM port_monthly
+  UNION ALL SELECT portid, month_start, is_complete, 'tanker', portcalls_tanker, import_tanker, export_tanker FROM port_monthly)
 """) include {
   public: portid, period_start, is_complete, vessel_type
-  internal: calls, imp, exp
+  internal: calls, imp, exp, calls_py
   private: *
 } extend {
   join_one: port is ports on portid = port.portid
@@ -209,6 +226,11 @@ source: port_activity_vessel is duckdb.sql("""
     #" ESTIMATED export tonnes by vessel type.
     # number="#,##0"
     est_export_tonnes is exp.sum()
+    #" Port calls by vessel type in the same month one year earlier (computed per port and vessel type).
+    calls_by_type_prev_year is calls_py.sum()
+    #" Year-on-year change in port calls by vessel type; correct for any grouping.
+    # percent
+    yoy_calls_by_type is calls_by_type / calls_by_type_prev_year - 1
 
   #" Core-port monthly calls by vessel type with year-on-year change (complete months).
   # line_chart
@@ -217,7 +239,7 @@ source: port_activity_vessel is duckdb.sql("""
     group_by: vessel_type, period_start
     aggregate: calls_by_type
     # percent
-    calculate: calls_yoy_pct is calls_by_type / lag(calls_by_type, 12) - 1
+    aggregate: calls_yoy_pct is yoy_calls_by_type
     order_by: vessel_type, period_start
   }
 
@@ -248,7 +270,9 @@ source: chokepoints is duckdb.table('chokepoints') include {
 #(agent) Transit capacity is estimated tonnes of vessel carrying capacity passing, not cargo actually carried. Chokepoint ids (chokepointN) are NOT port ids.
 #(agent) Filter is_complete for trends. A fall in transits can reflect rerouting, closures or data gaps: describe, do not attribute.
 source: chokepoint_facts is duckdb.sql("""
-  SELECT 'month' AS grain, month_start AS period_start, * EXCLUDE (month_start) FROM chokepoint_monthly
+  SELECT 'month' AS grain, month_start AS period_start, * EXCLUDE (month_start),
+         lag(n_total, 12) OVER (PARTITION BY portid ORDER BY month_start) AS n_total_py,
+         lag(capacity, 12) OVER (PARTITION BY portid ORDER BY month_start) AS capacity_py FROM chokepoint_monthly
   UNION ALL BY NAME
   SELECT 'week' AS grain, week_start AS period_start, * EXCLUDE (week_start) FROM chokepoint_weekly
   UNION ALL BY NAME
@@ -256,7 +280,7 @@ source: chokepoint_facts is duckdb.sql("""
          * EXCLUDE (date, year, month, day) FROM chokepoint_daily
 """) include {
   public: portid, period_start, is_complete
-  internal: grain, n_total, n_container, n_dry_bulk, n_general_cargo, n_roro, n_tanker, capacity
+  internal: grain, n_total, n_container, n_dry_bulk, n_general_cargo, n_roro, n_tanker, capacity, n_total_py, capacity_py
   private: *
 } extend {
   join_one: chokepoint is chokepoints on portid = chokepoint.portid
@@ -282,6 +306,16 @@ source: chokepoint_facts is duckdb.sql("""
     #" ESTIMATED carrying capacity (tonnes) of transiting vessels.
     # number="#,##0"
     est_transit_capacity_tonnes is capacity.sum()
+    #" Transits in the same month one year earlier (monthly grain; computed per chokepoint).
+    transits_prev_year is n_total_py.sum()
+    #" Year-on-year change in transits (monthly grain, complete months); correct for any grouping.
+    # percent
+    yoy_transits is transits / transits_prev_year - 1
+    #" Year-on-year change in ESTIMATED transit capacity (monthly grain).
+    # percent
+    yoy_capacity is est_transit_capacity_tonnes / capacity_py.sum() - 1
+    #" Transits during 2023 (reference year for the 2023 index).
+    transits_2023 is n_total.sum() { where: period_year = 2023 }
 }
 
 #" Monthly chokepoint transits and ESTIMATED transit capacity, with year-on-year change.
@@ -295,7 +329,7 @@ source: chokepoint_activity is chokepoint_facts extend {
     group_by: chokepoint_name, period_start
     aggregate: transits, est_transit_capacity_tonnes
     # percent
-    calculate: transits_yoy_pct is transits / lag(transits, 12) - 1
+    aggregate: transits_yoy_pct is yoy_transits
     order_by: chokepoint_name, period_start
   }
 
@@ -400,12 +434,14 @@ source: data_meta is duckdb.table('data_meta')
 #(agent) Do not add country_activity and port_activity together, they are two groupings of the same data. Totals over all countries equal port_activity totals exactly.
 #(agent) Tonnes are ESTIMATES. Use the *_core measures and `where: is_complete` for growth and trends.
 source: country_activity is duckdb.sql("""
-  SELECT month_start AS period_start, * EXCLUDE (month_start) RENAME ("import" AS tonnes_in, "export" AS tonnes_out)
+  SELECT month_start AS period_start, * EXCLUDE (month_start) RENAME ("import" AS tonnes_in, "export" AS tonnes_out),
+         lag(portcalls, 12) OVER (PARTITION BY iso3 ORDER BY month_start) AS portcalls_py,
+         lag(portcalls_core, 12) OVER (PARTITION BY iso3 ORDER BY month_start) AS portcalls_core_py
   FROM country_monthly
 """) include {
   public: iso3, country, is_complete, period_start
   internal: continent, portcalls, portcalls_core, tonnes_in, tonnes_out, import_core, export_core, n_ports,
-            portcalls_container, portcalls_dry_bulk, portcalls_general_cargo, portcalls_roro, portcalls_tanker
+            portcalls_container, portcalls_dry_bulk, portcalls_general_cargo, portcalls_roro, portcalls_tanker, portcalls_py, portcalls_core_py
   private: *
 } extend {
   dimension:
@@ -441,6 +477,12 @@ source: country_activity is duckdb.sql("""
     calls_roro is portcalls_roro.sum()
     #" Tanker calls.
     calls_tanker is portcalls_tanker.sum()
+    #" Year-on-year change in core-port calls; correct for any grouping.
+    # percent
+    yoy_calls_core is calls_core / portcalls_core_py.sum() - 1
+    #" Year-on-year change in all-port calls.
+    # percent
+    yoy_calls is calls / portcalls_py.sum() - 1
     #" Ports in the country (use with ONE period; do not add across months).
     ports_in_country is n_ports.max()
 }
@@ -454,7 +496,7 @@ source: country_views is country_activity extend {
     group_by: country, period_start
     aggregate: calls_core
     # percent
-    calculate: calls_yoy_pct is calls_core / lag(calls_core, 12) - 1
+    aggregate: calls_yoy_pct is yoy_calls_core
     order_by: country, period_start
   }
 
@@ -487,13 +529,13 @@ source: port_baseline is port_activity extend {
   }
 }
 
-#" Daily chokepoint transits with a trailing 7-day average (current day plus 6 preceding days).
+#" Daily chokepoint transits with a trailing 7-day average (current day plus 6 preceding days), per chokepoint. Filter chokepoint_name in a following stage (`-> { where: ... }`) so the average sees full history.
 source: chokepoint_daily_trend is chokepoint_daily_activity extend {
   view: transits_with_avg7 is {
-    group_by: period_start
+    group_by: chokepoint_name, period_start
     aggregate: transits
     calculate: transits_avg7 is avg_moving(transits, 6, 0)
-    order_by: period_start
+    order_by: chokepoint_name, period_start
   }
 }
 

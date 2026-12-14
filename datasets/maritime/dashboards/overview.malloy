@@ -1,0 +1,6 @@
+##! experimental.access_modifiers
+import "../model.malloy"
+
+#" Global Maritime Overview: core-port calls, YoY, 2019 index, regions, vessel types, countries, map. Custom layout in overview.jsx.
+# artifact { title="Global Maritime Overview" }
+query: global_overview is port_activity -> monthly_trend_core
