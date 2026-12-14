@@ -52,3 +52,6 @@ v9 published (main@8467ecd); rollback tag rollback-live-v8. 53/53 hosted benchma
 
 ## Update (2026-12-14, v10 candidate)
 Live = v9 (tag rollback-live-v9 = 8467ecd). v10 candidate (corrective: ranking order, explicit chart layout, legend, Chokepoint proportions, NaN text) committed, NOT published; awaiting admin approval. 53/53 benchmarks, 39/39 unit checks, rendered-content audit clean at 7 widths.
+
+## Update (2026-12-14, v10 LIVE)
+v10 published (main@dbe4dfe); rollback tag rollback-live-v9 (8467ecd) on origin. Health ok, 53/53 hosted benchmarks, connector parity ok, VM CPU 20-27% (46% during publish). Development frozen pending admin hosted visual confirmation (docs/ACCEPTANCE_CHECKLIST.md 'HOSTED v10 TARGETED CHECK'); non-admin, real devices and live console still pending. No v11 unless a functional/numerical/security/usability defect is found.

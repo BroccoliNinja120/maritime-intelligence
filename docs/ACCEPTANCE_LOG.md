@@ -156,3 +156,14 @@ Labels: [local] local static preview; [auto] automated; [hosted-pending]; [non-a
 - Local console: no errors. Bundle size gzip: Overview 34.9 KB, Chokepoints 35.8 KB, Disruptions 35.7 KB, Ports 184.2 KB (v9: 33.7/34.5/34.5/183.0).
 ### Still pending
 Hosted v10 verification (all visual fixes), non-admin access, real devices, live browser console. Empty ranking charts (e.g. anomalies for 2018) show no bars and no message (limitation). Full acceptance NOT complete.
+
+## v10 PUBLISHED (main@dbe4dfe, 57 files, 623 KB archive, 2026-12-14 ~20:45 UTC) - post-publish checks
+**Automated / scripted (not manual):**
+- Deployment: `malloyyo publish prod` output "maritime v10", repo ref main@dbe4dfe = the approved commit. Health `{"status":"ok","postgres":"ok","version":"0.2.87"}` (0.47 s).
+- 53/53 benchmarks pass against HOSTED data.
+- Connector parity with v9: China 21, India 15, Philippines 13, Afghanistan 9, Mexico 9; Nov 2026 core-port calls 140,543, YoY -6.18%.
+- Hosted query latency (connector, warm): 0.3 s (country ranking), 1.0 s (core-port aggregate).
+- VM e2-micro CPU (5-min max, read-only Cloud Monitoring): 20-27% normal; 46% during publish and the benchmark run; no burst above 100%. Memory not measured (no SSH).
+- Rollback tags rollback-live-v2/v6/v7/v8/v9 exist locally and on origin (v9 = 8467ecd).
+**Documented limitations accepted for this release:** empty ranking charts (e.g. anomalies for year 2018) show no bars and no message; labels of co-located ports overlap on the country map.
+**Still PENDING (not verified):** hosted visual verification of v10 by the admin (checklist below), non-admin access, real-device testing, live browser console check. Full acceptance is NOT complete.

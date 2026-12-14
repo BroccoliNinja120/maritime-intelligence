@@ -84,3 +84,25 @@ Admin account first, Chrome, desktop (>=1366 px). First load after idle may take
 - [ ] Tablet (real or portrait): layouts readable.
 - [ ] Browser console (F12): no red errors on any dashboard.
 When all boxes pass, tell me and I will mark acceptance complete; any failure: send dashboard, width, screenshot.
+
+
+## HOSTED v10 TARGETED CHECK (desktop, admin; about 10 minutes)
+1. **Ranking order** (largest at top, then descending; value labels at bar ends):
+   - [ ] Overview: Top 15 countries (try region Europe, then back to All regions: still descending).
+   - [ ] Chokepoints: Transits by vessel type (try another chokepoint).
+   - [ ] Ports: Port calls by vessel type (try another country).
+   - [ ] Disruptions: Countries named in the most events (China 21 first).
+   - [ ] Disruptions: Statistical anomalies.
+2. **Chokepoints monthly chart** (Suez Canal):
+   - [ ] x-axis labels visible across 2019-2026 (e.g. Jan 2019, Jan 2020, ...), first and last not clipped.
+3. **Anomaly legend** (daily chart):
+   - [ ] Title "Statistically unusual day" with BOTH entries "Unusually low day" and "Unusually high day" (diamonds, amber and blue).
+4. **Chokepoint layout:**
+   - [ ] Map about 70% width; vessel-type chart and "Busiest chokepoints" list readable at about 30%; heatmap table full width below; no horizontal scroll.
+5. **Overview:**
+   - [ ] Vessel-type chart: quarterly or six-month labels on a wide screen.
+   - [ ] Map: the size legend (0 ... 40k) on one row.
+6. **Disruptions 2019 fix:**
+   - [ ] Set year to 2019: no "NaN" anywhere; the comparison cards say "No full prior-year window" / "No 28-day pre-period" or show numbers. Set back to All years: BAVI-26 default (37 ports, 2.78, -35.6%, -29.9%).
+7. **Pending (not part of this check):** non-admin access, real phone/tablet, live browser console (F12) - tick separately.
+If something fails, send the dashboard, browser width and a screenshot. Do not start v11 unless it is a functional, numerical, security or usability defect.
