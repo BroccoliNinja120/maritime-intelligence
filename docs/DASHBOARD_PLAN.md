@@ -75,3 +75,10 @@ P0 spikes (maps, jsx, theme) -> P1 pipeline + model additions + benchmarks (loca
 - **Not verified**: the dev-server/hosted path. The Browser pane blocks the iframe Malloyyo uses (ERR_BLOCKED_BY_CLIENT), so it must be checked in a normal browser after publishing; same component code is used.
 - **Gotchas**: static bundles need Parquet reachable by the page (CORS - my GCS bucket sends no CORS header, so the public Pages mirror needs bucket CORS or bundled copies of the files: decide at P6); `shape_map` stays US-only; no land outlines (no network for world topojson), so the map shows ports only unless I embed a simplified coastline (small, optional).
 - Decision: custom `.jsx` dashboards (not tag-only) are viable; R1 downgraded to Medium (hosted check pending).
+
+## 10. Phase 1 close-out (2026-12-14)
+- **R1 RESOLVED:** the hosted private `map_check` dashboard renders in Chrome on the live server: coastline, 1,500 port markers, varying sizes, loading=false, error=none.
+- Rollback point: git tag `rollback-live-v2` (the model live before Phase 1 sources); the 8 original Parquet files in the bucket were not touched (4 new files added only).
+- 4 summary files uploaded (1.2 MB); anonymous read OK, PUT/DELETE/list 403, `port_daily` 404.
+- 36/36 benchmarks pass against the hosted data (local config bypassed).
+- Production dashboard requirements added: responsive layout, meaningful tooltips, bubble-size legends, consistent maritime styling, loading indicators; performance tuned for e2-micro with no new cloud resources.
