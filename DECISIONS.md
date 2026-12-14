@@ -98,3 +98,6 @@ gh 2.106.1 installed; private repo BroccoliNinja120/maritime-intelligence create
 
 ## D-041 (2026-12-14) v11 stabilisation candidate
 useQ discards rows that do not belong to the current query text (prevents stale values after a selection change); daily chart axis format %d %b; map labels suppress neighbours of the selected/previously placed label; map bottom padding 54 px below 480 px. No model, query, data or layout change. Audit now loads each width fresh.
+
+## D-042 (2026-12-14) v12 candidate: port-comparison table states
+Explicit loading, error, empty and zero-port/listed-no-comparable states in Disruptions; no query, model, data or other-dashboard change. Original hosted BAVI-26 symptom unreproduced locally; not claimed fixed.

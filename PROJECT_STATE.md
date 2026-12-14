@@ -61,3 +61,6 @@ Live = v10 (rollback tag rollback-live-v10 = dbe4dfe; rollback-live-v9 kept). v1
 
 ## Update (2026-12-14, v11 LIVE)
 v11 published (main@c255290). Rollback: git checkout rollback-live-v10 (dbe4dfe) then malloyyo publish prod (needs approval). Health ok, 53/53 hosted benchmarks, connector parity ok, CPU 21-25%. Development stopped pending admin hosted review; non-admin, real devices, live console, hosted performance still pending. No v12 without a material defect.
+
+## Update (2026-12-14, v12 candidate)
+Live = v11 (c255290; rollback tag rollback-live-v10 kept). v12 candidate (Disruptions port table states only) committed and pushed, NOT published, awaiting approval. Hosted BAVI-26 empty-table symptom not reproduced locally; hosted network check pending.

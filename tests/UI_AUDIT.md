@@ -5,3 +5,6 @@
 Each result lists `issues`; an empty list means: no page or chart overflow, no clipped text, no text below the SVG, ranking charts in descending order, temporal x axes with at least 3 labels (2 on phones), no legend without entries, no Infinity/NaN/undefined/null text, no error cards.
 Filters: change a `<select>` value, wait ~4 s and call `issuesOf(frame.contentWindow.__miAudit())`.
 Unit tests: `node tests/format_check.cjs` (formatters and ranking order/tie rule).
+
+## Disruptions port-comparison table (v12 candidate)
+`tests/disruptions_port_table_check.js` documents the event sweep (all 132 events: no-ports note / comparable table row count = min(40, Ports compared) / listed-but-not-comparable note) and the simulated delayed, failed, empty and out-of-order response scenarios (TEMP-only runtime hook described in the file; never committed).

@@ -33,6 +33,8 @@ function Body({ meta }) {
   const evMap = useMemo(() => events.filter((e) => e.lat != null && e.lon != null).map((e) => ({ ...e, size: Math.max(1, e.n_affectedports || 0) })), [events]);
   const k = (qKpi.rows || [])[0] || {}, ph = (qPortsHit.rows || [])[0] || {};
   const win = EID && qWinAll.rows && qWinAll.rows[0] && qWinAll.rows[0].event_port_pairs != null ? qWinAll.rows[0] : null;
+  // "listed" = ports PortWatch names for the event; "pairs" = listed ports that have port-call data to compare (0 listed -> no-ports note; listed but 0 comparable -> separate note)
+  const listed = E ? E.n_affectedports || 0 : 0, pairs = win ? win.event_port_pairs || 0 : 0, hasComp = !!win && pairs > 0;
   const bigGap = fmtDate(meta.port_data_end) > fmtDate(k.latest_event_start) ? Math.round((new Date(fmtDate(meta.port_data_end)) - new Date(fmtDate(k.latest_event_start))) / 86400000) : 0;
 
   const yearSpec = useMemo(() => ({ padding: { left: 46, right: 26, top: 8, bottom: 70 }, mark: { type: "bar" }, encoding: { x: { field: "event_year", type: "ordinal", title: null, axis: { labelAngle: 0 } }, y: { field: "event_count", type: "quantitative", title: "Confirmed events", stack: "zero" },
@@ -66,17 +68,21 @@ function Body({ meta }) {
           <tbody>{events.map((e) => <tr key={e.eventid} onClick={() => setEid(String(e.eventid))} style={{ cursor: "pointer", background: E && e.eventid === E.eventid ? "#0f3555" : "transparent" }}><td title={evWhere(e.event_type, e.country)}>{e.event_name}</td><td>{fmtDay(e.from_date)}</td><td>{e.duration_days}</td><td>{e.n_affectedports || 0}</td></tr>)}</tbody></table></div></Card>
     </div>
     {E ? <Card title={`Port calls around: ${E.event_name}`} note={`${evWhere(E.event_type, E.country)}, ${fmtDay(E.from_date)} to ${fmtDay(E.to_date)}. Descriptive comparison of port calls at the ports PortWatch lists. Association, not impact: seasonality, holidays, other events and data gaps are not separated.`} q={qWinAll} h={160}>
-      {win ? <>
+      {hasComp ? <>
         <div className="grid kpis" style={{ marginBottom: 8 }}>
           <Kpi label="Ports compared" value={fmtInt(win.event_port_pairs)} delta="Listed by PortWatch" />
           <Kpi label="Calls per port-day during the event" value={fmtNum(win.calls_per_day_event, 2)} delta="Event window" />
           <Kpi label="Vs the same dates one year earlier" value={pctU(win.event_vs_prior_year)} delta={!ok(win.calls_per_day_prior_year) ? "No full prior-year window" : `${win.calls_per_day_prior_year.toFixed(2)} calls per port-day then`} tone={tone(win.event_vs_prior_year)} />
           <Kpi label="Vs the 28 days before" value={pctU(win.event_vs_pre28)} delta={!ok(win.calls_per_day_pre28) ? "No 28-day pre-period" : `${win.calls_per_day_pre28.toFixed(2)} calls per port-day then`} tone={tone(win.event_vs_pre28)} />
         </div>
-        <div className="scroll" style={{ maxHeight: 300 }}><table><thead><tr><th>Port</th><th>Country</th><th>During</th><th>Year before</th><th>Change</th><th>28 days before</th><th>Change</th></tr></thead>
-          <tbody>{(qWin.rows || []).map((r, i) => <tr key={i}><td>{r.port_name}</td><td>{r.port_country}</td><td>{fmtNum(r.calls_per_day_event, 2)}</td><td>{fmtNum(r.calls_per_day_prior_year, 2)}</td><td className={tone(r.event_vs_prior_year)}>{pctU(r.event_vs_prior_year)}</td><td>{fmtNum(r.calls_per_day_pre28, 2)}</td><td className={tone(r.event_vs_pre28)}>{pctU(r.event_vs_pre28)}</td></tr>)}</tbody></table></div>
+        {qWin.error ? <div className="err">Could not load the port-level comparison: {String(qWin.error.message || qWin.error)}</div>
+          : qWin.loading ? <Skel h={160} />
+          : (qWin.rows || []).length === 0 ? <p className="note" style={{ color: C.amber }}>No port-level rows were returned for this event ({fmtInt(pairs)} ports are expected from the summary above). Select the event again to retry.</p>
+          :         <div className="scroll" style={{ maxHeight: 300 }}><table><thead><tr><th>Port</th><th>Country</th><th>During</th><th>Year before</th><th>Change</th><th>28 days before</th><th>Change</th></tr></thead>
+          <tbody>{(qWin.rows || []).map((r, i) => <tr key={i}><td>{r.port_name}</td><td>{r.port_country}</td><td>{fmtNum(r.calls_per_day_event, 2)}</td><td>{fmtNum(r.calls_per_day_prior_year, 2)}</td><td className={tone(r.event_vs_prior_year)}>{pctU(r.event_vs_prior_year)}</td><td>{fmtNum(r.calls_per_day_pre28, 2)}</td><td className={tone(r.event_vs_pre28)}>{pctU(r.event_vs_pre28)}</td></tr>)}</tbody></table></div>}
         {win.event_port_pairs < 5 ? <p className="note" style={{ color: C.amber, marginTop: 6 }}>Only {fmtInt(win.event_port_pairs)} port(s) are compared. With so few port-days, small counts swing the percentages widely (for example one missing call can read as -100%).</p> : null}
         <p className="note" style={{ marginTop: 6 }}>Values are calls per port-day. Change = event rate over comparison rate minus 1. Ports without a full comparison window show n/a.</p></>
+        : listed > 0 ? <p className="note">PortWatch lists {fmtInt(listed)} port(s) for this event, but none has comparable port-call data in this dataset, so no comparison is shown.</p>
         : <p className="note">PortWatch lists no ports for this event, so there is nothing to compare with port activity.{(qChoke.rows || []).length ? ` It lists chokepoints instead: ${(qChoke.rows || []).map((r) => r.chokepoint_name).join(", ")}. See Chokepoint Monitoring.` : ""}</p>}
     </Card> : null}
     <section className="card" style={{ marginTop: 12, borderStyle: "dashed", borderColor: C.amber }}>
