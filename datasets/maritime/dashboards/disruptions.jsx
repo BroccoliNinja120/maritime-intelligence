@@ -240,7 +240,9 @@ const EV_COLORS = { "Tropical cyclone": "#5aa9ff", Flood: "#3fd0c9", Earthquake:
 const EV_TYPES = Object.keys(EV_COLORS);
 const tipYear = (r) => `${r.event_year}, ${r.event_type}\nConfirmed events: ${fmtInt(r.event_count)}`;
 const tipCty = (r) => `${r.country_label}\nEvents naming this country: ${fmtInt(r.event_count)}`;
-const tipEv = (r) => `${r.event_name}\n${r.event_type} in ${r.country}\n${fmtDay(r.from_date)} to ${fmtDay(r.to_date)} (${r.duration_days} days)\nPorts listed by PortWatch: ${fmtInt(r.n_affectedports || 0)}`;
+// presentation only: an event with no country in the source reads "Other event (country not listed)" instead of "Other in null"
+const evWhere = (type, country) => { const c = country == null ? "" : String(country).trim(); return c && !/^(null|undefined|nan)$/i.test(c) ? `${type} in ${c}` : `${type} event (country not listed)`; };
+const tipEv = (r) => `${r.event_name}\n${evWhere(r.event_type, r.country)}\n${fmtDay(r.from_date)} to ${fmtDay(r.to_date)} (${r.duration_days} days)\nPorts listed by PortWatch: ${fmtInt(r.n_affectedports || 0)}`;
 const tipAn = (r) => `${r.chokepoint_name}\nDays flagged: ${r.anomaly_days} (${r.low_days} low, ${r.high_days} high)\nTestable days: ${fmtInt(r.testable_days)}\nStatistical flags, not events`;
 const pctU = (x) => fmtPct(x);
 
@@ -299,9 +301,9 @@ function Body({ meta }) {
       <Card title="Where events were centred" note="Bubble size = number of ports PortWatch lists (events with none shown smallest). Colour = event type." q={qEvents} h={320}><Chart spec={mapSpec} data={evMap} aspect={0.52} tip={tipEv} /></Card>
       <Card title="Events" note="Newest first. Click a row to see port activity around it." q={qEvents} h={320}>
         <div className="scroll" style={{ maxHeight: 380 }}><table><thead><tr><th>Event</th><th>Start</th><th>Days</th><th>Ports</th></tr></thead>
-          <tbody>{events.map((e) => <tr key={e.eventid} onClick={() => setEid(String(e.eventid))} style={{ cursor: "pointer", background: E && e.eventid === E.eventid ? "#0f3555" : "transparent" }}><td title={`${e.event_type}, ${e.country}`}>{e.event_name}</td><td>{fmtDay(e.from_date)}</td><td>{e.duration_days}</td><td>{e.n_affectedports || 0}</td></tr>)}</tbody></table></div></Card>
+          <tbody>{events.map((e) => <tr key={e.eventid} onClick={() => setEid(String(e.eventid))} style={{ cursor: "pointer", background: E && e.eventid === E.eventid ? "#0f3555" : "transparent" }}><td title={evWhere(e.event_type, e.country)}>{e.event_name}</td><td>{fmtDay(e.from_date)}</td><td>{e.duration_days}</td><td>{e.n_affectedports || 0}</td></tr>)}</tbody></table></div></Card>
     </div>
-    {E ? <Card title={`Port calls around: ${E.event_name}`} note={`${E.event_type} in ${E.country}, ${fmtDay(E.from_date)} to ${fmtDay(E.to_date)}. Descriptive comparison of port calls at the ports PortWatch lists. Association, not impact: seasonality, holidays, other events and data gaps are not separated.`} q={qWinAll} h={160}>
+    {E ? <Card title={`Port calls around: ${E.event_name}`} note={`${evWhere(E.event_type, E.country)}, ${fmtDay(E.from_date)} to ${fmtDay(E.to_date)}. Descriptive comparison of port calls at the ports PortWatch lists. Association, not impact: seasonality, holidays, other events and data gaps are not separated.`} q={qWinAll} h={160}>
       {win ? <>
         <div className="grid kpis" style={{ marginBottom: 8 }}>
           <Kpi label="Ports compared" value={fmtInt(win.event_port_pairs)} delta="Listed by PortWatch" />

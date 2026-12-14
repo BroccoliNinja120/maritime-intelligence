@@ -26,5 +26,14 @@ cases.push([JSON.stringify(ord), JSON.stringify(["Bob", "Amy", "Zed", "Cat", "Da
 cases.push([typeof spec.encoding.y.sort === "object" && Array.isArray(ord), true]);
 cases.push([spec.usermeta.rank, true]);
 cases.push([JSON.stringify(rankSpec({ cat: "n", val: "v", rows: [], valTitle: "t" }).encoding.y.sort), "[]"]);
+// Disruptions: missing country wording
+const dsrc = fs.readFileSync(path.join(__dirname, "..", "dashboards_src", "disruptions.src.jsx"), "utf8");
+const di = dsrc.indexOf("const evWhere"); const evWhere = new Function(dsrc.slice(di, dsrc.indexOf("\n", di)) + "; return evWhere;")();
+cases.push([evWhere("Earthquake", "Japan"), "Earthquake in Japan"]);
+cases.push([evWhere("Other", null), "Other event (country not listed)"]);
+cases.push([evWhere("Other", undefined), "Other event (country not listed)"]);
+cases.push([evWhere("Other", "  "), "Other event (country not listed)"]);
+cases.push([evWhere("Other", "null"), "Other event (country not listed)"]);
+cases.push([evWhere("Flood", "India, Bangladesh"), "Flood in India, Bangladesh"]);
 let bad = 0; cases.forEach(([got, want], i) => { if (got !== want) { bad++; console.log(`FAIL #${i}: got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); } });
 console.log(`${cases.length - bad}/${cases.length} formatter checks passed`); process.exit(bad ? 1 : 0);
