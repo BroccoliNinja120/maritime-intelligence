@@ -33,7 +33,7 @@ function Body({ meta }) {
       y: { field: "index_2023", type: "quantitative", title: "Index (2023 monthly average = 100)", scale: { zero: false } },
       tooltip: [{ field: "period_start", type: "temporal", title: "Month", format: "%b %Y" }, { field: "transits", title: "Transits", format: "," }, { field: "index_2023", title: "Index (2023 = 100)", format: ".1f" }, { field: "transits_yoy_pct", title: "Year on year", format: "+.1%" }] } }] }), []);
   const daySpec = useMemo(() => ({ layer: [
-    { mark: { type: "line", color: "#4f7aa0", strokeWidth: 1 }, encoding: { x: { field: "date", type: "temporal", title: null }, y: { field: "transits", type: "quantitative", title: "Transits per day", scale: { zero: false } },
+    { mark: { type: "line", color: "#4f7aa0", strokeWidth: 1 }, encoding: { x: { field: "date", type: "temporal", title: null, axis: { format: "%d %b" } }, y: { field: "transits", type: "quantitative", title: "Transits per day", scale: { zero: false } },
       tooltip: [{ field: "date", type: "temporal", title: "Day", format: "%d %b %Y" }, { field: "transits", title: "Transits", format: "," }, { field: "avg7", title: "7-day average", format: ",.1f" }] } },
     { mark: { type: "line", color: C.teal, strokeWidth: 2.2 }, encoding: { x: { field: "date", type: "temporal" }, y: { field: "avg7", type: "quantitative", title: "Transits per day" } } },
     { transform: [{ filter: "datum.flag != null" }], mark: { type: "point", shape: "diamond", size: 80, filled: true, stroke: "#06121f" }, encoding: { x: { field: "date", type: "temporal" }, y: { field: "transits", type: "quantitative", title: "Transits per day" },

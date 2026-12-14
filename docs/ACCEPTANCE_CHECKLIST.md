@@ -106,3 +106,11 @@ When all boxes pass, tell me and I will mark acceptance complete; any failure: s
    - [ ] Set year to 2019: no "NaN" anywhere; the comparison cards say "No full prior-year window" / "No 28-day pre-period" or show numbers. Set back to All years: BAVI-26 default (37 ports, 2.78, -35.6%, -29.9%).
 7. **Pending (not part of this check):** non-admin access, real phone/tablet, live browser console (F12) - tick separately.
 If something fails, send the dashboard, browser width and a screenshot. Do not start v11 unless it is a functional, numerical, security or usability defect.
+
+
+## HOSTED v11 TARGETED CHECK (only after v11 is published)
+- [ ] Chokepoints daily chart: x labels are unique dates (e.g. 01 Sep, 01 Oct...), no repeats, anomalies diamonds, 7-day line unchanged.
+- [ ] Ports: switch Netherlands -> Vietnam -> Netherlands quickly; no Rotterdam values next to Cai Mep (brief "n/a" is expected); final values: Cai Mep 4,761 / 46.7 m / 58% / #1 / 175.
+- [ ] Ports map for Vietnam: Cai Mep labelled, Saigon label hidden (tooltip still works).
+- [ ] Phone width (real device): Overview and Ports map legends, including 40k, fully visible.
+- [ ] Still pending separately: Disruptions 2019 + reset, non-admin access (map_check hidden/denied), real devices, live console and network, hosted rendering performance.

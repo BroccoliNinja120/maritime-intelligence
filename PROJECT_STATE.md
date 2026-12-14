@@ -55,3 +55,6 @@ Live = v9 (tag rollback-live-v9 = 8467ecd). v10 candidate (corrective: ranking o
 
 ## Update (2026-12-14, v10 LIVE)
 v10 published (main@dbe4dfe); rollback tag rollback-live-v9 (8467ecd) on origin. Health ok, 53/53 hosted benchmarks, connector parity ok, VM CPU 20-27% (46% during publish). Development frozen pending admin hosted visual confirmation (docs/ACCEPTANCE_CHECKLIST.md 'HOSTED v10 TARGETED CHECK'); non-admin, real devices and live console still pending. No v11 unless a functional/numerical/security/usability defect is found.
+
+## Update (2026-12-14, v11 candidate)
+Live = v10 (rollback tag rollback-live-v10 = dbe4dfe; rollback-live-v9 kept). v11 candidate committed and pushed, NOT published, awaiting approval: daily x-axis labels, stale-data guard, map label suppression, phone map legend padding. 53/53 benchmarks, 39/39 unit, audit 4x7 clean. Pending: hosted disruptions 2019, non-admin, real devices, live console, hosted performance.

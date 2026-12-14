@@ -41,8 +41,12 @@ function PortBody({ meta, country, setCountry, setPid, qCty, ports, X, cur, last
   const imp = (qVes.rows || []).reduce((a, r) => a + r.est_import_tonnes, 0), exp = (qVes.rows || []).reduce((a, r) => a + r.est_export_tonnes, 0);
   const wk = useMemo(() => (qWk.rows || []).map((r) => ({ ...r, period_start: fmtDate(r.period_start) })), [qWk.rows]);
   const peers = useMemo(() => { const top = new Set(ports.slice().sort((a, b) => (b.tonnes_now || 0) - (a.tonnes_now || 0)).slice(0, 3).map((p) => p.portid));
+    // labels: the selected port always; the largest others only when they are not close to a label already placed (avoids overlapping labels)
+    const bb = fitBox(ports), tx = bb ? Math.max((bb[2] - bb[0]) * 1.25 + 1.5, 7) * 0.12 : 0, ty = bb ? Math.max((bb[3] - bb[1]) * 1.25 + 1, 4) * 0.1 : 0; const lab = new Set(); const placed = [];
+    const cand = [ports.find((p) => p.portid === X), ...ports.slice().sort((a, b) => (b.tonnes_now || 0) - (a.tonnes_now || 0)).filter((p) => top.has(p.portid))].filter(Boolean);
+    cand.forEach((p) => { if (!placed.some((q) => Math.abs(q.lon - p.lon) < tx && Math.abs(q.lat - p.lat) < ty)) { placed.push(p); lab.add(p.portid); } });
     // large bubbles are drawn first and the selected port last, so smaller or selected markers are never hidden under larger ones
-    return ports.map((p) => ({ ...p, sel: p.portid === X ? "Selected port" : "Other ports in the country", lbl: p.portid === X || top.has(p.portid) ? p.port_name : "" })).sort((a, b) => (a.sel === "Selected port") - (b.sel === "Selected port") || (b.tonnes_now || 0) - (a.tonnes_now || 0)); }, [ports, X]);
+    return ports.map((p) => ({ ...p, sel: p.portid === X ? "Selected port" : "Other ports in the country", lbl: lab.has(p.portid) ? p.port_name : "" })).sort((a, b) => (a.sel === "Selected port") - (b.sel === "Selected port") || (b.tonnes_now || 0) - (a.tonnes_now || 0)); }, [ports, X]);
   const bbox = useMemo(() => fitBox(ports), [ports]);
   const outside = useMemo(() => bbox ? ports.filter((p) => ok(p.lon) && ok(p.lat) && (p.lon < bbox[0] - 1.5 || p.lon > bbox[2] + 1.5 || p.lat < bbox[1] - 1.5 || p.lat > bbox[3] + 1.5)).length : 0, [ports, bbox]);
   const late = info && info.first_call_date && fmtDate(info.first_call_date) > "2019-03-31";

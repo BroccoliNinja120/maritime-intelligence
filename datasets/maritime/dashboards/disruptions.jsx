@@ -70,9 +70,15 @@ const ymd = (d) => d.toISOString().slice(0, 10);
 const addDays = (s, n) => { const d = new Date(String(s).slice(0, 10) + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return ymd(d); };
 const addMonths = (s, n) => { const d = new Date(String(s).slice(0, 10) + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() + n); return ymd(d); };
 
+// Rows are returned only once they belong to the CURRENT query text. The query hook keeps the previous query's rows until the new response
+// arrives, which let old port/region values appear next to a new selection for a moment (reproduced on Port Intelligence in v10).
 function useQ(malloy) {
   const r = useQuery({ malloy, givens: {} });
-  return { rows: r.rows || null, loading: r.loading !== false && !r.rows && !r.error, error: r.error, truncated: r.truncated };
+  const cur = useRef({ m: malloy, base: null }); const last = useRef(null);
+  if (cur.current.m !== malloy) cur.current = { m: malloy, base: last.current };
+  last.current = r.rows || null;
+  const rows = r.rows && r.rows !== cur.current.base ? r.rows : null;
+  return { rows, loading: !rows && !r.error && r.loading !== false ? true : (!rows && !r.error && !!cur.current.base), error: r.error, truncated: rows ? r.truncated : false };
 }
 function Skel({ h = 180 }) { return <div className="skel" style={{ height: h }} role="status" aria-label="Loading" />; }
 function Card({ title, note, q, h = 180, children, style }) {
@@ -127,13 +133,13 @@ function Chart({ spec, data, height = 260, aspect, tip, hover, maxH = 440 }) {
       if (m.legend && typeof m.legend === "object") { const grad = m.type === "quantitative"; const ent = m.scale && m.scale.domain ? m.scale.domain.length : 4; const cols = m.legend.columns || (m.legend.direction === "vertical" ? 1 : ent); const rowsN = grad ? 2 : Math.ceil(ent / Math.max(1, cols));
         best = Math.max(best, (grad ? 46 : rowsN * 19) + (m.legend.title ? (m.legend.titleOrient === "top" || grad ? 20 : 4) : 0) + 14); }
       Object.values(m).forEach(walk); }; walk(n); return best; };
-  const lay = useMemo(() => { if (isMap) return { pad: { left: 6, right: 8, top: 2, bottom: w < 600 ? 30 : 18, ...(spec.padding || {}) } };
+  const lay = useMemo(() => { if (isMap) return { pad: { left: 6, right: 8, top: 2, bottom: w < 480 ? 54 : w < 600 ? 30 : 18, ...(spec.padding || {}) } };
     const yE = findEnc(specL, "y"), xE = findEnc(specL, "x"); const yTitle = !!yE && yE.title !== null, xTitle = !!xE && xE.title !== null; let lw = 0;
     if (yE) { const vals = (rows || []).map((r) => r[yE.field]).filter((v) => v != null);
       if (yE.type === "nominal" || yE.type === "ordinal") lw = Math.min(narrow ? 110 : 190, Math.max(0, ...vals.map((v) => String(v).length)) * 6.9 + 10);
       else { const fmt = yE.axis && yE.axis.format; const mx = Math.max(0, ...vals.map((v) => Math.abs(+v) || 0)); const t = fmt && /%/.test(fmt) ? "+100%" : fmt ? "000000" : Math.round(mx).toLocaleString("en-US"); lw = (t.length + 1) * 7 + 8; } }
     const sp0 = spec.padding || {};
-    return { pad: { left: Math.round(8 + (yTitle ? 22 : 0) + lw), right: Math.max(30, sp0.right || 0), top: sp0.top != null ? sp0.top : 8, bottom: Math.round(34 + (xTitle ? 24 : 0) + legendH(specL)) } }; }, [spec, specL, rows, isMap, narrow, w < 600]);
+    return { pad: { left: Math.round(8 + (yTitle ? 22 : 0) + lw), right: Math.max(30, sp0.right || 0), top: sp0.top != null ? sp0.top : 8, bottom: Math.round(34 + (xTitle ? 24 : 0) + legendH(specL)) } }; }, [spec, specL, rows, isMap, narrow, w < 600, w < 480]);
   const pad = lay.pad;
   const W = Math.max(120, w - pad.left - pad.right - (isMap ? 4 : 2));
   const H = aspect ? Math.min(maxH, Math.max(200, Math.round(W * aspect))) : height;
