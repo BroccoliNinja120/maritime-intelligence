@@ -44,7 +44,7 @@ function Body({ meta }) {
     color: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: { title: null, orient: "bottom", columns: 3 } },
     tooltip: [{ field: "type", title: "Vessel type" }, { field: "period_start", type: "temporal", title: "Month", format: "%b %Y" }, { field: "calls", title: "Port calls", format: "," }] } }), []);
   const ctyMax = useMemo(() => Math.max(1, ...ctyData.map((r) => r.tonnes_m)), [ctyData]);
-  const ctySpec = useMemo(() => rankSpec({ cat: "country", val: "tonnes_m", max: ctyMax, valTitle: "Estimated tonnes (millions)", left: 150 }), [ctyMax]);
+  const ctySpec = useMemo(() => rankSpec({ cat: "country", val: "tonnes_m", rows: ctyData, valTitle: "Estimated tonnes (millions)", left: 150 }), [ctyData]);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "calls", sizeTitle: "Port calls, last 12 months", colorField: "region", colorTitle: "Region", colorScale: { type: "nominal", scale: { domain: Object.keys(REGION_COLORS), range: Object.values(REGION_COLORS), interpolate: undefined } }, sizeRange: [6, 520],
     tooltip: [{ field: "port_name", title: "Port" }, { field: "country", title: "Country" }, { field: "calls", title: "Port calls (last 12 months)", format: "," }] }), []);
 

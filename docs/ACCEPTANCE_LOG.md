@@ -130,3 +130,29 @@ Status key: **[local]** verified locally in the static preview (Chrome-based bro
 - Console: no errors on the final build in the local preview (older pane entries belong to intermediate builds and a missing test harness file).
 
 **Still open:** manual hosted visual verification of v9 (admin), non-admin sign-in and map_check hidden, real tablet/phone, hosted page timings. Full acceptance is NOT complete.
+
+## Admin desktop visual review of hosted v9 (2026-12-14) - MANUAL, screenshots only
+Overall much better than v8. Looked correct: KPI values, chart boundaries, number formatting, Unicode, map coastline, value labels.
+Regressions found (all to be fixed in v10, not yet fixed or verified):
+1. Ranking charts sorted alphabetically instead of by value: Overview top-15 countries; Chokepoints vessel type; Ports vessel type; Disruptions countries and anomalies.
+2. Chokepoints "Monthly transits indexed to 2023": no visible x-axis labels.
+3. Chokepoints daily chart: legend title shown but entries (Unusually low / high day) missing.
+4. Chokepoints layout: map about 85% of width, side column too narrow (target about 70:30).
+5. Overview (minor): vessel-type time axis only annual ticks on wide screens; map size legend wraps (40k entry); blank space under the country ranking.
+Why automated checks missed these: the overflow audit measured sizes only, not axis labels, legend entries or sort order. v10 adds checks for these.
+Still PENDING: non-admin access, real-device testing, live browser console verification. Full acceptance NOT complete. Tag rollback-live-v9 = 8467ecd (the deployed v9 commit) pushed.
+
+## v10 candidate (NOT published) - local results, 2026-12-14
+Labels: [local] local static preview; [auto] automated; [hosted-pending]; [non-admin-pending]; [device-pending]; [console-pending] live browser console.
+### Root causes
+1. Alphabetical ranking order: `sort: "-x"` on layered bar+text specs sorts by the wrong field. Fix: explicit category order (value descending, name ascending for ties) shared by all layers. [auto: unit test incl. ties] [local: all 5 ranking charts descending; Overview under 5 regions, Disruptions under 9 years, Chokepoints under 6 selections, Ports under 4 countries]
+2. Missing x-axis labels and legend entries on hosted: Vega autosize "fit" (v9) under-reserved bottom/left space, so axes and legends were drawn outside the SVG (reproduced locally by the new audit: labels 17 px below the SVG). Fix: autosize "none" with padding computed from label text, axis titles and legend rows; explicit temporal-axis settings; explicit legend (title above, two entries, diamond markers). I could not see the hosted failure myself, so hosted confirmation of this fix is essential. [hosted-pending]
+3. Layout proportions 7fr:3fr with a 320 px minimum side column (measured 71:29 at 1366). Overview: up to 12 time ticks on wide cards (quarterly at 1920, six-month at 1366/1100 expected); map size legend on one row from 480 px (0-40k on one row verified at 1920, 1366, 1100).
+4. Extra defect found by the new text check: "NaN calls per port-day" in the Disruptions comparison when the selected event had no comparison value (e.g. year 2019). Now "No full prior-year window"/"No 28-day pre-period". No metric definition changed.
+### Tests [auto]/[local]
+- 53/53 benchmarks (local data); 39/39 formatter and ranking checks; git diff on model.malloy, index.malloy and dashboard .malloy files is empty (no model, query or data change).
+- New rendered-content audit (tests/ui_audit_harness.html, tests/UI_AUDIT.md): 4 dashboards x 7 widths (1920/1440/1366/1024/768/390/375) all clean on the final build: no overflow, no clipped text, no text below the SVG, ranking order, x labels, legend entries, no bad text, no error cards.
+- Defaults unchanged: Disruptions 132/280/18.3 d/44/14 Aug 2026/37/2.78/-35.6%/-29.9% with BAVI-26; Ports Rotterdam 29,927/342.6 m/73%/#1/82.
+- Local console: no errors. Bundle size gzip: Overview 34.9 KB, Chokepoints 35.8 KB, Disruptions 35.7 KB, Ports 184.2 KB (v9: 33.7/34.5/34.5/183.0).
+### Still pending
+Hosted v10 verification (all visual fixes), non-admin access, real devices, live browser console. Empty ranking charts (e.g. anomalies for 2018) show no bars and no message (limitation). Full acceptance NOT complete.

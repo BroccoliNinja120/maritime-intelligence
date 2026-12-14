@@ -49,3 +49,6 @@ Live = v8 (tag rollback-live-v8). v9 candidate (UI refinement, coordinated pass)
 
 ## Update (2026-12-14, v9 LIVE)
 v9 published (main@8467ecd); rollback tag rollback-live-v8. 53/53 hosted benchmarks, health ok, parity ok, responsive audit clean at 7 widths (local). Waiting for admin final review round (docs/ACCEPTANCE_CHECKLIST.md) incl. non-admin and real devices. Next phases: user testing, security review then public repo, demo video, written reports.
+
+## Update (2026-12-14, v10 candidate)
+Live = v9 (tag rollback-live-v9 = 8467ecd). v10 candidate (corrective: ranking order, explicit chart layout, legend, Chokepoint proportions, NaN text) committed, NOT published; awaiting admin approval. 53/53 benchmarks, 39/39 unit checks, rendered-content audit clean at 7 widths.

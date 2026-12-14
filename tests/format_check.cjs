@@ -16,5 +16,15 @@ const cases = [
   [f.fmtInt(140543), "140,543"], [f.fmtInt(null), "n/a"], [f.fmtNum(94.04, 0), "94"], [f.fmtNum(2.7813, 2), "2.78"], [f.fmtNum(Infinity, 1), "n/a"],
   [f.dlt(-0.062, "vs same month last year"), M + "6.2% vs same month last year"], [f.dlt(null, "x"), "No comparison available"], [f.dlt(NaN, "x", "n/a"), "n/a"],
 ];
+// rankSpec ordering: value descending, ties by name ascending, explicit sort array shared by all layers
+const C = { teal: "#3fd0c9", text: "#fff" };
+const i0 = src.indexOf("function rankSpec"); const rs = src.slice(i0, src.indexOf("\nfunction ", i0 + 10) > 0 ? src.indexOf("\nfunction ", i0 + 10) : undefined);
+const rankSpec = new Function("C", rs + "return rankSpec;")(C);
+const spec = rankSpec({ cat: "n", val: "v", rows: [{ n: "Zed", v: 5 }, { n: "Bob", v: 9 }, { n: "Amy", v: 5 }, { n: "Cat", v: 1 }, { n: "Dan", v: null }], valTitle: "t" });
+const ord = spec.encoding.y.sort;
+cases.push([JSON.stringify(ord), JSON.stringify(["Bob", "Amy", "Zed", "Cat", "Dan"])]);
+cases.push([typeof spec.encoding.y.sort === "object" && Array.isArray(ord), true]);
+cases.push([spec.usermeta.rank, true]);
+cases.push([JSON.stringify(rankSpec({ cat: "n", val: "v", rows: [], valTitle: "t" }).encoding.y.sort), "[]"]);
 let bad = 0; cases.forEach(([got, want], i) => { if (got !== want) { bad++; console.log(`FAIL #${i}: got ${JSON.stringify(got)} want ${JSON.stringify(want)}`); } });
 console.log(`${cases.length - bad}/${cases.length} formatter checks passed`); process.exit(bad ? 1 : 0);

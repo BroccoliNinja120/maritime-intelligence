@@ -36,10 +36,10 @@ function Body({ meta }) {
   const yearSpec = useMemo(() => ({ padding: { left: 46, right: 26, top: 8, bottom: 70 }, mark: { type: "bar" }, encoding: { x: { field: "event_year", type: "ordinal", title: null, axis: { labelAngle: 0 } }, y: { field: "event_count", type: "quantitative", title: "Confirmed events", stack: "zero" },
     color: { field: "event_type", type: "nominal", scale: { domain: EV_TYPES, range: EV_TYPES.map((t) => EV_COLORS[t]) }, legend: { title: null, orient: "bottom", columns: 3 } } } }), []);
   const ctyRows = useMemo(() => (qCty.rows || []).map((r) => ({ ...r, lbl: fmtInt(r.event_count) })), [qCty.rows]);
-  const ctySpec = useMemo(() => rankSpec({ cat: "country_label", val: "event_count", max: Math.max(1, ...ctyRows.map((r) => r.event_count)), valTitle: "Events naming the country", left: 165 }), [ctyRows]);
+  const ctySpec = useMemo(() => rankSpec({ cat: "country_label", val: "event_count", rows: ctyRows, valTitle: "Events naming the country", left: 165 }), [ctyRows]);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "size", sizeTitle: "Ports listed (min. 1)", colorField: "event_type", colorTitle: "Event type", colorScale: { type: "nominal", scale: { domain: EV_TYPES, range: EV_TYPES.map((t) => EV_COLORS[t]) } }, sizeRange: [30, 600], tooltip: [] }), []);
   const anRows = useMemo(() => (qAn.rows || []).map((r) => ({ ...r, lbl: fmtInt(r.anomaly_days) })), [qAn.rows]);
-  const anSpec = useMemo(() => rankSpec({ cat: "chokepoint_name", val: "anomaly_days", max: Math.max(1, ...anRows.map((r) => r.anomaly_days)), valTitle: "Days flagged unusual", left: 150, color: C.amber }), [anRows]);
+  const anSpec = useMemo(() => rankSpec({ cat: "chokepoint_name", val: "anomaly_days", rows: anRows, valTitle: "Days flagged unusual", left: 150, color: C.amber }), [anRows]);
 
   return (<>
     <div className="bar"><Select label="Event type" value={etype} options={["All types", ...EV_TYPES]} onChange={(v) => { setType(v); setEid(""); }} />
@@ -68,8 +68,8 @@ function Body({ meta }) {
         <div className="grid kpis" style={{ marginBottom: 8 }}>
           <Kpi label="Ports compared" value={fmtInt(win.event_port_pairs)} delta="Listed by PortWatch" />
           <Kpi label="Calls per port-day during the event" value={fmtNum(win.calls_per_day_event, 2)} delta="Event window" />
-          <Kpi label="Vs the same dates one year earlier" value={pctU(win.event_vs_prior_year)} delta={win.calls_per_day_prior_year == null ? "No full prior-year window" : `${win.calls_per_day_prior_year.toFixed(2)} calls per port-day then`} tone={tone(win.event_vs_prior_year)} />
-          <Kpi label="Vs the 28 days before" value={pctU(win.event_vs_pre28)} delta={win.calls_per_day_pre28 == null ? "No 28-day pre-period" : `${win.calls_per_day_pre28.toFixed(2)} calls per port-day then`} tone={tone(win.event_vs_pre28)} />
+          <Kpi label="Vs the same dates one year earlier" value={pctU(win.event_vs_prior_year)} delta={!ok(win.calls_per_day_prior_year) ? "No full prior-year window" : `${win.calls_per_day_prior_year.toFixed(2)} calls per port-day then`} tone={tone(win.event_vs_prior_year)} />
+          <Kpi label="Vs the 28 days before" value={pctU(win.event_vs_pre28)} delta={!ok(win.calls_per_day_pre28) ? "No 28-day pre-period" : `${win.calls_per_day_pre28.toFixed(2)} calls per port-day then`} tone={tone(win.event_vs_pre28)} />
         </div>
         <div className="scroll" style={{ maxHeight: 300 }}><table><thead><tr><th>Port</th><th>Country</th><th>During</th><th>Year before</th><th>Change</th><th>28 days before</th><th>Change</th></tr></thead>
           <tbody>{(qWin.rows || []).map((r, i) => <tr key={i}><td>{r.port_name}</td><td>{r.port_country}</td><td>{fmtNum(r.calls_per_day_event, 2)}</td><td>{fmtNum(r.calls_per_day_prior_year, 2)}</td><td className={tone(r.event_vs_prior_year)}>{pctU(r.event_vs_prior_year)}</td><td>{fmtNum(r.calls_per_day_pre28, 2)}</td><td className={tone(r.event_vs_pre28)}>{pctU(r.event_vs_pre28)}</td></tr>)}</tbody></table></div>

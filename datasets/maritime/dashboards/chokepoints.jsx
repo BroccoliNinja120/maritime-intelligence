@@ -23,7 +23,7 @@ const CSS = `
 .mi .kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:stretch}
 .mi .kpi{min-height:112px}
 .mi .cols{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:start}
-@media (min-width:1100px){.mi .cols.side{grid-template-columns:minmax(0,1fr) 300px}}
+@media (min-width:1100px){.mi .cols.side{grid-template-columns:minmax(0,7fr) minmax(320px,3fr)}}
 .mi .mv{font-size:12px;width:100%}.mi .mv td,.mi .mv th{padding:3px 4px}.mi .diag{font:10px/1.3 ui-monospace,monospace;color:#7aa;margin:2px 0 0}
 .mi .g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .mi .g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
@@ -114,24 +114,37 @@ function Chart({ spec, data, height = 260, aspect, tip, hover, maxH = 440 }) {
     if (typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver((e) => { setW(Math.max(220, Math.floor(e[0].contentRect.width))); }); ro.observe(el); return () => ro.disconnect(); }, []);
   const isMap = !!(spec.projection && spec.projection.auto);
   const narrow = w < 430;
-  // Layout: plot width = measured container width minus padding. A safety loop below measures the rendered SVG against BOTH its
-  // container and the visible viewport and shrinks the plot if anything would be cut off, whatever the host page does.
-  // Non-map charts use Vega autosize "fit": the SVG is exactly the container width and height and Vega fits axes and legends inside it,
-  // so nothing can overflow (the earlier "pad" mode added axis-label width OUTSIDE the padding and its size varied between loads).
-  // Maps keep explicit padding and a computed projection.
-  const hasLegend = useMemo(() => JSON.stringify(spec).indexOf('"legend":{') >= 0 || /"color":\{[^}]*"field"/.test(JSON.stringify(spec)) && JSON.stringify(spec).indexOf('"legend":null') < 0, [spec]);
-  const pad = useMemo(() => isMap ? { left: 6, right: 8, top: 2, bottom: w < 600 ? 30 : 18, ...(spec.padding || {}) } : { left: Math.max(40, spec.padLeft || 0), right: Math.max(22, (spec.padding && spec.padding.right) || 0), top: (spec.padding && spec.padding.top) || 8, bottom: 4 }, [spec, isMap, w < 600]);
-  const W = isMap ? Math.max(120, w - pad.left - pad.right - 4) : Math.max(120, w - 2 - pad.left - pad.right);   // plot width (maps) or inner width estimate (others)
-  const H = aspect ? Math.min(maxH, Math.max(200, Math.round(W * aspect))) : height;
-  const legendExtra = hasLegend ? (narrow ? 96 : 34) : 0;
-  const totalH = isMap ? H : H + 46 + legendExtra;
   const clean = (r) => { const o = {}; for (const k in r) o[k] = typeof r[k] === "number" && !Number.isFinite(r[k]) ? null : r[k]; return o; };
   const rows = useMemo(() => (data ? data.map((r) => (tip ? { ...clean(r), _tip: tip(clean(r)) } : clean(r))) : data), [data, tip]);
   const spec1 = useMemo(() => (narrow && spec.layer ? { ...spec, layer: spec.layer.filter((l) => l.name !== "cellText") } : spec), [spec, narrow]);
   const specL = useMemo(() => { if (isMap) return spec1; const cols = w < 430 ? 1 : w < 640 ? 2 : 0; if (!cols) return spec1;
     const walk = (n) => { if (Array.isArray(n)) return n.map(walk); if (n && typeof n === "object") { const o = {}; for (const k in n) o[k] = k === "legend" && n[k] && typeof n[k] === "object" ? { ...n[k], columns: Math.min(cols, n[k].columns || cols) } : walk(n[k]); return o; } return n; };
     return walk(spec1); }, [spec1, isMap, w < 430, w < 640]);
-  const base = useMemo(() => (tip ? decorate(specL, hover) : specL), [specL, tip, hover]);
+  // Layout is fully explicit (autosize "none"): padding is computed from the real label text and legend rows, so nothing depends on how Vega
+  // measures axes. (v8 "pad" added axis width outside the padding; v9 "fit" under-reserved bottom/left space, hiding x labels and legend entries on hosted.)
+  const findEnc = (n, ch) => { if (!n || typeof n !== "object") return null; if (n.encoding && n.encoding[ch] && n.encoding[ch].field) return n.encoding[ch]; for (const l of n.layer || []) { const r = findEnc(l, ch); if (r) return r; } return null; };
+  const legendH = (n) => { let best = 0; const walk = (m) => { if (Array.isArray(m)) return m.forEach(walk); if (!m || typeof m !== "object") return;
+      if (m.legend && typeof m.legend === "object") { const grad = m.type === "quantitative"; const ent = m.scale && m.scale.domain ? m.scale.domain.length : 4; const cols = m.legend.columns || (m.legend.direction === "vertical" ? 1 : ent); const rowsN = grad ? 2 : Math.ceil(ent / Math.max(1, cols));
+        best = Math.max(best, (grad ? 46 : rowsN * 19) + (m.legend.title ? (m.legend.titleOrient === "top" || grad ? 20 : 4) : 0) + 14); }
+      Object.values(m).forEach(walk); }; walk(n); return best; };
+  const lay = useMemo(() => { if (isMap) return { pad: { left: 6, right: 8, top: 2, bottom: w < 600 ? 30 : 18, ...(spec.padding || {}) } };
+    const yE = findEnc(specL, "y"), xE = findEnc(specL, "x"); const yTitle = !!yE && yE.title !== null, xTitle = !!xE && xE.title !== null; let lw = 0;
+    if (yE) { const vals = (rows || []).map((r) => r[yE.field]).filter((v) => v != null);
+      if (yE.type === "nominal" || yE.type === "ordinal") lw = Math.min(narrow ? 110 : 190, Math.max(0, ...vals.map((v) => String(v).length)) * 6.9 + 10);
+      else { const fmt = yE.axis && yE.axis.format; const mx = Math.max(0, ...vals.map((v) => Math.abs(+v) || 0)); const t = fmt && /%/.test(fmt) ? "+100%" : fmt ? "000000" : Math.round(mx).toLocaleString("en-US"); lw = (t.length + 1) * 7 + 8; } }
+    const sp0 = spec.padding || {};
+    return { pad: { left: Math.round(8 + (yTitle ? 22 : 0) + lw), right: Math.max(30, sp0.right || 0), top: sp0.top != null ? sp0.top : 8, bottom: Math.round(34 + (xTitle ? 24 : 0) + legendH(specL)) } }; }, [spec, specL, rows, isMap, narrow, w < 600]);
+  const pad = lay.pad;
+  const W = Math.max(120, w - pad.left - pad.right - (isMap ? 4 : 2));
+  const H = aspect ? Math.min(maxH, Math.max(200, Math.round(W * aspect))) : height;
+  const totalH = H + pad.top + pad.bottom;
+  // Every temporal x axis gets explicit label settings (not only config), so host theme defaults cannot hide the labels.
+  const tcountX = Math.min(12, Math.max(3, Math.floor((w - 100) / 62)));
+  const specT = useMemo(() => { const walk = (n) => { if (Array.isArray(n)) return n.map(walk); if (!n || typeof n !== "object") return n; const o = {}; for (const k in n) o[k] = walk(n[k]);
+      if (o.encoding && o.encoding.x && o.encoding.x.type === "temporal" && o.encoding.x.axis !== null) o.encoding = { ...o.encoding, x: { ...o.encoding.x, axis: { labels: true, ticks: true, format: "%b %Y", tickCount: tcountX, labelOverlap: true, labelAngle: 0, labelPadding: 4, ...(o.encoding.x.axis || {}) } } };
+      if (isMap && o.legend && typeof o.legend === "object" && o.legend.columns >= 4) o.legend = { ...o.legend, columns: w >= 900 ? 6 : w >= 480 ? 5 : 4 };
+      return o; }; return walk(specL); }, [specL, tcountX, isMap, w >= 900, w >= 480]);
+  const base = useMemo(() => (tip ? decorate(specT, hover) : specT), [specT, tip, hover]);
   const my = (d) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-80, Math.min(80, d)) * Math.PI / 360)));
   const projFor = () => { const bb = spec.projection.bbox; const world = { type: "equalEarth", scale: Math.min(W / 5.45, H / 2.75), translate: [W / 2, H / 2] };
     if (!bb || bb[2] - bb[0] > 140) return world;
@@ -141,7 +154,7 @@ function Chart({ spec, data, height = 260, aspect, tip, hover, maxH = 440 }) {
     return { type: "mercator", scale: Math.min(7000, Math.min(W / xr, H / yr)), center: [cx, cy], translate: [W / 2, H / 2] }; };
   const sp = isMap ? { ...base, projection: projFor() } : base;
   const tcount = Math.min(8, Math.max(2, Math.floor(W / 95)));
-  const full = useMemo(() => ({ background: "transparent", autosize: isMap ? { type: "pad", contains: "padding" } : { type: "fit", contains: "padding" }, ...sp, padding: pad, width: isMap ? W : w - 2, height: isMap ? H : totalH,
+  const full = useMemo(() => ({ background: "transparent", autosize: isMap ? { type: "pad", contains: "padding" } : { type: "none" }, ...sp, padding: pad, width: W, height: H,
     config: { view: { stroke: null }, axisX: { labelFlush: true, labelOverlap: true, labelFlushOffset: 2 }, axisQuantitative: { tickCount: Math.min(6, Math.max(2, Math.floor(W / 80))) },
       axisTemporal: { format: "%b %Y", tickCount: tcount },
       axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 12, titleFontSize: 12, titlePadding: 8 },
@@ -153,7 +166,7 @@ function Chart({ spec, data, height = 260, aspect, tip, hover, maxH = 440 }) {
   const onMove = (e) => { const t = e.target && e.target.closest ? e.target.closest("[aria-label]") : null; const txt = t && t.getAttribute("aria-label");
     if (!txt || txt.indexOf("\n") < 0 && txt.length < 3) { if (tp) setTp(null); return; }
     const box = ref.current.getBoundingClientRect(); const bw = 230; const x = Math.max(0, Math.min(e.clientX - box.left + 12, box.width - bw)); const below = e.clientY - box.top + 14; setTp({ x, y: below, txt }); };
-  return <div data-mi-chart="1" ref={ref} style={{ width: "100%", overflow: "hidden", position: "relative" }} onMouseMove={tip ? onMove : undefined} onMouseLeave={() => setTp(null)}>
+  return <div data-mi-chart="1" data-mi-rank={spec.usermeta && spec.usermeta.rank ? "1" : undefined} ref={ref} style={{ width: "100%", overflow: "hidden", position: "relative" }} onMouseMove={tip ? onMove : undefined} onMouseLeave={() => setTp(null)}>
     <VegaChart spec={full} data={rows} />
     {diag ? <div className="diag">{dg}</div> : null}
     {tp ? <div role="tooltip" style={{ position: "absolute", left: tp.x, top: tp.y, background: "#04101c", border: `1px solid ${C.teal}`, borderRadius: 8, padding: "6px 9px", fontSize: 12, lineHeight: 1.4, whiteSpace: "pre-line", pointerEvents: "none", zIndex: 5, maxWidth: 230, boxShadow: "0 4px 14px rgba(0,0,0,.5)" }}>{tp.txt}</div> : null}
@@ -161,12 +174,15 @@ function Chart({ spec, data, height = 260, aspect, tip, hover, maxH = 440 }) {
 }
 // Horizontal ranking chart with end-of-bar value labels. Rows need a string field `lbl`. Labels sit outside short bars and inside the
 // longest ones (dark text), so they never run off the plot. The axis domain gets headroom above the maximum.
-function rankSpec({ cat, val, max, valTitle, left = 150, color = C.teal, barColor }) {
-  const xs = { field: val, type: "quantitative", title: valTitle, scale: { domain: [0, (max || 1) * 1.06], nice: true } };
-  return { padding: { right: 34, top: 6 }, encoding: { y: { field: cat, type: "nominal", sort: "-x", title: null }, x: xs }, layer: [
+function rankSpec({ cat, val, rows = [], valTitle, left = 150, color = C.teal, barColor }) {
+  const max = Math.max(1, ...rows.map((r) => r[val] || 0));
+  // explicit category order (value descending, then name ascending for ties). "sort: -x" on a layered spec sorted alphabetically in v9.
+  const order = rows.slice().sort((a, b) => (b[val] || 0) - (a[val] || 0) || String(a[cat]).localeCompare(String(b[cat]))).map((r) => r[cat]);
+  const xs = { field: val, type: "quantitative", title: valTitle, scale: { domain: [0, max * 1.06], nice: true } };
+  return { usermeta: { rank: true, cat, val }, padding: { right: 34, top: 6 }, encoding: { y: { field: cat, type: "nominal", sort: order, title: null }, x: xs }, layer: [
     { mark: { type: "bar", cornerRadiusEnd: 3, ...(barColor ? {} : { color }) }, encoding: barColor ? { color: barColor } : {} },
-    { transform: [{ filter: `datum.${val} <= ${(max || 1) * 0.78}` }], mark: { type: "text", align: "left", dx: 4, fontSize: 11, color: C.text }, encoding: { text: { field: "lbl", type: "nominal" } } },
-    { transform: [{ filter: `datum.${val} > ${(max || 1) * 0.78}` }], mark: { type: "text", align: "right", dx: -4, fontSize: 11, fontWeight: 600, color: "#04101c" }, encoding: { text: { field: "lbl", type: "nominal" } } }] };
+    { transform: [{ filter: `datum.${val} <= ${max * 0.78}` }], mark: { type: "text", align: "left", dx: 4, fontSize: 11, color: C.text }, encoding: { text: { field: "lbl", type: "nominal" } } },
+    { transform: [{ filter: `datum.${val} > ${max * 0.78}` }], mark: { type: "text", align: "right", dx: -4, fontSize: 11, fontWeight: 600, color: "#04101c" }, encoding: { text: { field: "lbl", type: "nominal" } } }] };
 }
 function Select({ label, value, options, onChange }) {
   return (<label>{label}<select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{options.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>);
@@ -187,7 +203,15 @@ function Shell({ title, subtitle, meta, children, defs, prompts, source }) {
   const [diag] = useUrlState("diag", "");
   useEffect(() => { window.__miAudit = () => { const out = []; document.querySelectorAll("[data-mi-chart]").forEach((el, i) => { const svg = el.querySelector("svg"); if (!svg) return; const cr = el.getBoundingClientRect(), sr = svg.getBoundingClientRect(), vw = document.documentElement.clientWidth;
       const clipped = [...svg.querySelectorAll("text")].filter((t) => { const r = t.getBoundingClientRect(); return r.width > 0 && (r.right > Math.min(cr.right, vw) + 1 || r.left < cr.left - 1); }).map((t) => t.textContent);
-      out.push({ i, title: (el.closest(".card") || {}).querySelector ? (el.closest(".card").querySelector("h3") || {}).textContent : "", container: Math.round(cr.width), svg: Math.round(sr.width), overflow: Math.round(sr.right - Math.min(cr.right, vw)), clipped }); });
+      // rendered content checks: legend entries, temporal x labels, ranking order, anything below the visible bottom edge
+      const legends = [...svg.querySelectorAll("g.role-legend")].map((g) => [...g.querySelectorAll("text")].map((t) => t.textContent));
+      const xAxis = [...svg.querySelectorAll("g.role-axis")].find((g) => /^X-axis/.test(g.getAttribute("aria-label") || "")); const temporalX = !!xAxis && /time scale/.test(xAxis.getAttribute("aria-label")); const xLabels = xAxis ? [...xAxis.querySelectorAll("text")].filter((t) => t.getBoundingClientRect().width > 0 && !/^\s*$/.test(t.textContent)).map((t) => t.textContent) : [];
+      const below = [...svg.querySelectorAll("text")].filter((t) => { const r = t.getBoundingClientRect(); return r.width > 0 && r.bottom > cr.bottom + 1; }).map((t) => t.textContent);
+      let rank = null; if (el.getAttribute("data-mi-rank")) { const yAx = [...svg.querySelectorAll("g.role-axis")].find((g) => /^Y-axis/.test(g.getAttribute("aria-label") || "")); const labs = yAx ? [...yAx.querySelectorAll("g.role-axis-label text")].filter((t) => t.getAttribute("text-anchor") === "end").map((t) => ({ t: t.textContent, y: t.getBoundingClientRect().top })).sort((a, b) => a.y - b.y) : [];
+        const bars = [...svg.querySelectorAll("g.mark-rect.role-mark.layer_0_marks path")].map((p) => { const r = p.getBoundingClientRect(); return { y: r.top + r.height / 2, w: r.width }; }).sort((a, b) => a.y - b.y); let okOrder = bars.length === labs.length;
+        for (let k = 1; k < bars.length && okOrder; k++) { if (bars[k].w > bars[k - 1].w + 0.5) okOrder = false; }
+        rank = { ok: okOrder, order: labs.map((l) => l.t) }; }
+      out.push({ i, title: (el.closest(".card").querySelector("h3") || {}).textContent, container: Math.round(cr.width), svg: Math.round(sr.width), overflow: Math.round(sr.right - Math.min(cr.right, vw)), clipped, legends, temporalX, xLabels, below, rank }); });
     return { pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, badText: /Infinity|NaN|undefined|null/.test(document.body.innerText), errors: document.querySelectorAll(".err").length, charts: out }; }; }, []);
   return (<DiagCtx.Provider value={!!diag}><div className="mi"><style>{CSS}</style>
     <h1>{title}</h1><p className="sub">{subtitle}</p>
@@ -245,11 +269,11 @@ function Body({ meta }) {
       tooltip: [{ field: "date", type: "temporal", title: "Day", format: "%d %b %Y" }, { field: "transits", title: "Transits", format: "," }, { field: "avg7", title: "7-day average", format: ",.1f" }] } },
     { mark: { type: "line", color: C.teal, strokeWidth: 2.2 }, encoding: { x: { field: "date", type: "temporal" }, y: { field: "avg7", type: "quantitative", title: "Transits per day" } } },
     { transform: [{ filter: "datum.flag != null" }], mark: { type: "point", shape: "diamond", size: 80, filled: true, stroke: "#06121f" }, encoding: { x: { field: "date", type: "temporal" }, y: { field: "transits", type: "quantitative", title: "Transits per day" },
-      color: { field: "flag", type: "nominal", scale: { domain: ["low", "high"], range: [C.amber, C.blue] }, legend: { title: "Statistically unusual day", titleLimit: 320, orient: "bottom", labelExpr: "datum.label == 'low' ? 'Unusually low day' : 'Unusually high day'" } },
+      color: { field: "flag", type: "nominal", scale: { domain: ["low", "high"], range: [C.amber, C.blue] }, legend: { title: "Statistically unusual day", titleLimit: 320, titleOrient: "top", columns: 2, direction: "horizontal", orient: "bottom", symbolType: "diamond", labelExpr: "datum.label == 'low' ? 'Unusually low day' : 'Unusually high day'" } },
       tooltip: [{ field: "date", type: "temporal", title: "Flagged day", format: "%d %b %Y" }, { field: "transits", title: "Transits", format: "," }, { field: "avg7", title: "7-day average", format: ",.1f" }, { field: "flag", title: "Direction vs previous 28 days" }] } }] }), []);
   const typeData = useMemo(() => { const r = (qType.rows || [])[0]; if (!r) return []; const t = [["Container", r.transits_container], ["Dry bulk", r.transits_dry_bulk], ["General cargo", r.transits_general_cargo], ["Ro-Ro", r.transits_roro], ["Tanker", r.transits_tanker]]; const s = t.reduce((a, b) => a + (b[1] || 0), 0); return t.map(([type, n]) => ({ type, transits: n, share: s ? n / s : 0, lbl: fmtInt(n) })); }, [qType.rows]);
   const typeMax = useMemo(() => Math.max(1, ...typeData.map((r) => r.transits)), [typeData]);
-  const typeSpec = useMemo(() => rankSpec({ cat: "type", val: "transits", max: typeMax, valTitle: "Transits", left: 92, barColor: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: null } }), [typeMax]);
+  const typeSpec = useMemo(() => rankSpec({ cat: "type", val: "transits", rows: typeData, valTitle: "Transits", left: 92, barColor: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: null } }), [typeData]);
   const mapData = useMemo(() => (qMap.rows || []).map((r) => ({ ...r, yoy: r.t_prev ? r.t_now / r.t_prev - 1 : null })), [qMap.rows]);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "t_now", sizeTitle: "Transits in last complete month", colorField: "yoy", colorTitle: "Change vs same month last year",
     colorScale: { type: "quantitative", scale: { domain: [-0.5, 0, 0.5], range: [C.amber, "#9fb3c8", C.teal], clamp: true }, format: "+.0%" }, sizeRange: [40, 1400],
