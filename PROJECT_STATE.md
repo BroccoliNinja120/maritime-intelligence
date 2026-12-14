@@ -58,3 +58,6 @@ v10 published (main@dbe4dfe); rollback tag rollback-live-v9 (8467ecd) on origin.
 
 ## Update (2026-12-14, v11 candidate)
 Live = v10 (rollback tag rollback-live-v10 = dbe4dfe; rollback-live-v9 kept). v11 candidate committed and pushed, NOT published, awaiting approval: daily x-axis labels, stale-data guard, map label suppression, phone map legend padding. 53/53 benchmarks, 39/39 unit, audit 4x7 clean. Pending: hosted disruptions 2019, non-admin, real devices, live console, hosted performance.
+
+## Update (2026-12-14, v11 LIVE)
+v11 published (main@c255290). Rollback: git checkout rollback-live-v10 (dbe4dfe) then malloyyo publish prod (needs approval). Health ok, 53/53 hosted benchmarks, connector parity ok, CPU 21-25%. Development stopped pending admin hosted review; non-admin, real devices, live console, hosted performance still pending. No v12 without a material defect.

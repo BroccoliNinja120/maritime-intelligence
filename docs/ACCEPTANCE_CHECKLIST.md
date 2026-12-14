@@ -108,9 +108,10 @@ When all boxes pass, tell me and I will mark acceptance complete; any failure: s
 If something fails, send the dashboard, browser width and a screenshot. Do not start v11 unless it is a functional, numerical, security or usability defect.
 
 
-## HOSTED v11 TARGETED CHECK (only after v11 is published)
+## HOSTED v11 TARGETED CHECK (v11 is published)
 - [ ] Chokepoints daily chart: x labels are unique dates (e.g. 01 Sep, 01 Oct...), no repeats, anomalies diamonds, 7-day line unchanged.
 - [ ] Ports: switch Netherlands -> Vietnam -> Netherlands quickly; no Rotterdam values next to Cai Mep (brief "n/a" is expected); final values: Cai Mep 4,761 / 46.7 m / 58% / #1 / 175.
 - [ ] Ports map for Vietnam: Cai Mep labelled, Saigon label hidden (tooltip still works).
 - [ ] Phone width (real device): Overview and Ports map legends, including 40k, fully visible.
 - [ ] Still pending separately: Disruptions 2019 + reset, non-admin access (map_check hidden/denied), real devices, live console and network, hosted rendering performance.
+- [ ] Disruptions, event type Other: events HORMUZ-26 / US PORTS STRIKE / RED SEA TENSIONS / RESTRICTIONS PANAMA CANAL read "Other event (country not listed)" (event note, row hover, map tooltip); no word "null" anywhere; a known event still reads e.g. "Earthquake in Japan"; a multi-country event keeps both names.
