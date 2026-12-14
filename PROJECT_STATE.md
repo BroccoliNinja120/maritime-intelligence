@@ -34,3 +34,6 @@ v5 published (main@238b80d): health ok, 48/48 benchmarks pass against hosted dat
 
 ## Update (2026-12-14, evening)
 v6 live (main@c21f7e4): health ok, 49/49 benchmarks pass on hosted data. Local, unpublished (v7): coordinated UI pass (D-033) + docs/ACCEPTANCE_CHECKLIST.md for the manual live check. Hosted browser check and non-admin check pending (user). Warm query latency on the e2-micro ~0.7 s.
+
+## Update (2026-12-14, night)
+v7 live (main@8ab6a7e), rollback tag rollback-live-v6. Health ok, 49/49 hosted benchmarks, connector parity vs v6. Final acceptance in progress: docs/ACCEPTANCE_LOG.md (manual steps 1-6 pending, run by user).
