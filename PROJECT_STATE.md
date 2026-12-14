@@ -25,3 +25,6 @@ On approval: run gate B, verify project is billed to the education account, then
 
 ## Phase 2 (2026-12-14)
 Built locally: Global Maritime Overview + Chokepoint Monitoring (responsive, tooltips, size legends, skeleton loaders, freshness chips, definitions, Claude prompts). Benchmarks 43/43. Found+fixed lag() cross-group bug (D-027). Published as v4 (main@e834606); health ok; hosted YoY by region matches local benchmark. Browser check of the two dashboards on the live server still to do (Chrome extension was not connected). Next: P3 Port Intelligence + Disruptions.
+
+## Phase 3 (2026-12-14)
+Built locally: Port Intelligence and Supply Chain Disruptions dashboards (ports, disruptions); 48/48 benchmarks; desktop + phone checked in static preview. UI backlog in docs/UI_BACKLOG.md (final polish). NOT yet published (v5 pending approval). Next: P4 polish, P5 publish + hosted check, P6 Pages mirror after security review, demo video, written reports, user testing.

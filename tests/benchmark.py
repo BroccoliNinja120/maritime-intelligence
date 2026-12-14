@@ -184,6 +184,34 @@ Q = [
   "run: chokepoint_activity -> { where: is_complete and chokepoint_name = 'Suez Canal'  group_by: period_start  aggregate: transits, est_transit_capacity_tonnes  aggregate: index_2023 is transits / (all(transits_2023) / 12) * 100  aggregate: capacity_yoy_pct is yoy_capacity  order_by: period_start desc  limit: 1 }",
   "with m as (select date_trunc('month',date) mo, sum(n_total) t, sum(capacity) cap from cd join chokes k using(portid) where k.portname='Suez Canal' and date_trunc('month',date)::date + interval 1 month - interval 1 day <= (select max(date) from cd) group by 1) "
   "select a.mo, a.t, a.cap, a.t/(select sum(t)/12.0 from m where year(mo)=2023)*100, a.cap*1.0/p.cap-1 from m a join m p on p.mo=a.mo-interval 1 year where a.mo=(select max(mo) from m)"),
+ ("Q41 Disruptions dashboard KPIs (all events): count, avg duration, events without ports, latest start",
+  "run: disruptions -> { aggregate: event_count, avg_duration_days, events_without_ports, latest_event_start }",
+  "select count(*), avg(todate - fromdate + 1), count(*) filter (coalesce(n_affectedports,0)=0), max(fromdate)::timestamp from dis"),
+ ("Q42 Disruptions by year and type (cyclone, 2023) event count",
+  "run: disruptions -> { where: event_year = 2023 and event_type = 'Tropical cyclone'  aggregate: event_count }",
+  "select count(*) from dis where year(fromdate) = 2023 and eventtype = 'TC'"),
+ ("Q43 Event window dashboard query, BAVI-26 (id 1001279): pooled rates and changes from raw daily data",
+  "run: disruption_windows -> { where: eventid = 1001279  aggregate: event_port_pairs, calls_per_day_event, calls_per_day_prior_year, event_vs_prior_year, calls_per_day_pre28, event_vs_pre28 }",
+  "with e as (select fromdate f, todate t from dis where eventid = 1001279), "
+  "w as (select portid from read_parquet('" + (ROOT / "data/curated/disruption_windows.parquet").as_posix() + "') where eventid = 1001279), "
+  "x as (select w.portid, "
+  " count(*) filter (d.date between e.f and e.t) de, coalesce(sum(portcalls) filter (d.date between e.f and e.t),0) ce, "
+  " count(*) filter (d.date between e.f - interval 1 year and e.t - interval 1 year) dp, coalesce(sum(portcalls) filter (d.date between e.f - interval 1 year and e.t - interval 1 year),0) cp, "
+  " count(*) filter (d.date between e.f - 28 and e.f - 1) d28, coalesce(sum(portcalls) filter (d.date between e.f - 28 and e.f - 1),0) c28 "
+  " from w cross join e join pd d on d.portid = w.portid and d.date between least(e.f - interval 1 year, e.f - 28) and e.t group by w.portid), "
+  "ev as (select * from x) "
+  "select (select count(*) from w), sum(ce)*1.0/sum(de), "
+  " sum(cp) filter (dp = de)*1.0/sum(dp) filter (dp = de), "
+  " (sum(ce) filter (dp = de)*1.0/sum(de) filter (dp = de)) / (sum(cp) filter (dp = de)*1.0/sum(dp) filter (dp = de)) - 1, "
+  " sum(c28) filter (d28 = 28)*1.0/sum(d28) filter (d28 = 28), "
+  " (sum(ce) filter (d28 = 28)*1.0/sum(de) filter (d28 = 28)) / (sum(c28) filter (d28 = 28)*1.0/sum(d28) filter (d28 = 28)) - 1 from ev"),
+ ("Q44 Port Intelligence: Rotterdam index vs 2019 and YoY, latest complete month",
+  "run: port_baseline -> { where: is_complete and port_name = 'Rotterdam'  group_by: period_start  aggregate: calls  aggregate: index_2019 is calls / (all(calls_2019) / 12) * 100  aggregate: calls_yoy_pct is yoy_calls  order_by: period_start desc  limit: 1 }",
+  "with m as (select date_trunc('month',d.date) mo, sum(d.portcalls) c from pd d join ports p using(portid) where p.portname='Rotterdam' and date_trunc('month',d.date)::date + interval 1 month - interval 1 day <= (select max(date) from pd) group by 1) "
+  "select a.mo, a.c, a.c/(select sum(c)/12.0 from m where year(mo)=2019)*100, a.c*1.0/p.c-1 from m a join m p on p.mo=a.mo-interval 1 year where a.mo=(select max(mo) from m)"),
+ ("Q45 Port Intelligence peers: country ports' est. tonnes (last 12 months) sum equals country-level",
+  "run: port_activity -> { where: is_complete and country = 'The Netherlands' and period_start >= @2025-12-01  aggregate: calls, est_trade_tonnes }",
+  "select sum(portcalls), sum(import)+sum(export) from pd d join ports p using(portid) where p.country='The Netherlands' and d.date >= DATE '2025-12-01' and d.date <= DATE '2026-11-30'"),
 ]
 
 def rows(res): return [list(r.values()) for r in res]

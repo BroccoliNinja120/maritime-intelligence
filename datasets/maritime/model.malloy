@@ -354,8 +354,8 @@ source: chokepoint_daily_activity is chokepoint_facts extend {
 #" Natural-disaster and other disruption events recorded by PortWatch, one row per event.
 #(agent) Event types: TC tropical cyclone, EQ earthquake, FL flood, WF wildfire, DR drought, VO volcano, OT other. Use `disruption_ports` for affected ports.
 #(agent) Join to activity by two separate queries (event window vs earlier period); do not join events to port_activity, it would multiply rows.
-source: disruptions is duckdb.table('disruptions') include {
-  public: eventid, country, n_affectedports
+source: disruptions is duckdb.sql("""SELECT * EXCLUDE ("long"), "long" AS lon FROM disruptions""") include {
+  public: eventid, country, n_affectedports, lat, lon
   internal: eventtype, eventname, alertlevel, fromdate, todate
   private: *
 } extend {
@@ -378,9 +378,17 @@ source: disruptions is duckdb.table('disruptions') include {
     to_date is todate
     #" Event duration in days, inclusive.
     duration_days is days(fromdate::timestamp to todate::timestamp) + 1
+    #" Calendar year the event started.
+    event_year is year(fromdate)
   measure:
     #" Number of events.
     event_count is count()
+    #" Average event duration in days (inclusive).
+    avg_duration_days is duration_days.avg()
+    #" Events with no affected ports listed by PortWatch.
+    events_without_ports is count() { where: n_affectedports = 0 or n_affectedports is null }
+    #" Start date of the most recent event.
+    latest_event_start is fromdate.max()
 }
 
 #" Bridge of disruption events to affected PORTS: one row per event-port pair (chokepoint ids are in disruption_chokepoints).
@@ -398,6 +406,8 @@ source: disruption_ports is duckdb.sql("""
     port_country is port.country
     #" Event type label.
     event_type is disruption.event_type
+    #" Calendar year the event started.
+    event_year is disruption.event_year
   measure:
     #" Distinct ports affected.
     affected_ports is count(portid)
@@ -519,6 +529,8 @@ source: port_baseline is port_activity extend {
   measure:
     #" Core-port calls in 2019 (baseline year).
     calls_core_2019 is calls_core { where: period_year = 2019 }
+    #" Calls in 2019 (all ports in the selection); base for the per-port index.
+    calls_2019 is calls { where: period_year = 2019 }
   #" Core-port monthly calls and an index to the 2019 monthly average (2019 average = 100). Estimated coverage unchanged: fixed core set.
   view: index_vs_2019_core is {
     where: is_complete

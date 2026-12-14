@@ -1,0 +1,10 @@
+##! experimental.access_modifiers
+import "../model.malloy"
+
+#" Supply Chain Disruptions: confirmed PortWatch events, port activity around them, and (separately) statistical anomalies. Custom layout in disruptions.jsx.
+# artifact { title="Supply Chain Disruptions" }
+query: disruption_events is disruptions -> {
+  group_by: event_type
+  aggregate: event_count
+  order_by: event_count desc
+}

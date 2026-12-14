@@ -1,0 +1,11 @@
+##! experimental.access_modifiers
+import "../model.malloy"
+
+#" Port Intelligence: one port against its own history and country peers. Custom layout in ports.jsx.
+# artifact { title="Port Intelligence" }
+query: port_intelligence is country_activity -> {
+  where: is_complete
+  group_by: country
+  aggregate: calls
+  order_by: country
+}

@@ -89,7 +89,11 @@ function Chart({ spec, data, height = 260, aspect, tip, hover }) {
   const W = Math.max(160, w - (isMap ? 16 : 100)), H = aspect ? Math.max(180, Math.round(W * aspect)) : height;
   const rows = useMemo(() => (tip && data ? data.map((r) => ({ ...r, _tip: tip(r) })) : data), [data, tip]);
   const base = useMemo(() => (tip ? decorate(spec, hover) : spec), [spec, tip, hover]);
-  const sp = isMap ? { ...base, projection: { type: "equalEarth", scale: Math.min(W / 5.45, H / 2.75), translate: [W / 2, H / 2] } } : base;
+  const my = (d) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-80, Math.min(80, d)) * Math.PI / 360)));
+  const projFor = () => { const bb = spec.projection.bbox; if (!bb) return { type: "equalEarth", scale: Math.min(W / 5.45, H / 2.75), translate: [W / 2, H / 2] };
+    const x0 = bb[0] - 1.5, x1 = bb[2] + 1.5, y0 = bb[1] - 1.5, y1 = bb[3] + 1.5; const xr = (x1 - x0) * Math.PI / 180, yr = Math.abs(my(y1) - my(y0));
+    return { type: "mercator", scale: Math.min(600, 0.85 * Math.min(W / xr, H / yr)), center: [(x0 + x1) / 2, (y0 + y1) / 2], translate: [W / 2, H / 2] }; };
+  const sp = isMap ? { ...base, projection: projFor() } : base;
   const full = useMemo(() => ({ background: "transparent", autosize: { type: "pad", contains: "padding" }, padding: isMap ? { left: 6, right: 8, top: 4, bottom: 44 } : { left: 46, right: 10, top: 8, bottom: 40 }, ...sp, width: W, height: H,
     config: { view: { stroke: null }, axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 11, titleFontSize: 11 },
       legend: { labelColor: C.muted, titleColor: C.muted, labelFontSize: 11, titleFontSize: 11 }, title: { color: C.text } } }), [sp, W, H]);
@@ -105,12 +109,12 @@ function Select({ label, value, options, onChange }) {
   return (<label>{label}<select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{options.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>);
 }
 // world map: coastline + bubbles; size legend always shown
-function worldSpec({ sizeField, sizeTitle, colorField, colorTitle, colorScale, tooltip, sizeRange = [10, 700], nameField }) {
+function worldSpec({ bbox, sizeField, sizeTitle, colorField, colorTitle, colorScale, tooltip, sizeRange = [10, 700], nameField }) {
   const enc = { longitude: { field: "lon", type: "quantitative" }, latitude: { field: "lat", type: "quantitative" },
     size: { field: sizeField, type: "quantitative", scale: { range: sizeRange, zero: true }, legend: { title: sizeTitle, symbolFillColor: "transparent", symbolStrokeColor: C.muted, format: ",.0f", orient: "bottom", direction: "horizontal", offset: 4 } },
     tooltip };
   enc.color = colorField ? { field: colorField, type: colorScale.type || "quantitative", scale: { interpolate: "lab", ...colorScale.scale }, legend: { title: colorTitle, orient: "bottom", direction: "horizontal", format: colorScale.format || undefined, gradientLength: 160 } } : { value: C.teal };
-  return { projection: { auto: true },
+  return { projection: { auto: true, bbox },
     layer: [{ data: { sphere: true }, mark: { type: "geoshape", fill: C.sea, stroke: C.border } },
       { data: { values: LAND, format: { type: "topojson", feature: "land" } }, mark: { type: "geoshape", fill: C.land, stroke: "#2a6ba3", strokeWidth: 0.4 } },
       { mark: { type: "circle", opacity: 0.8, stroke: "#06121f", strokeWidth: 0.5 }, encoding: enc }] };
@@ -129,7 +133,7 @@ function Shell({ title, subtitle, meta, children, defs, prompts, source }) {
     <footer>Source: International Monetary Fund, PortWatch (portwatch.imf.org). Trade tonnes and transit capacity are <b>modelled estimates</b> from ship-tracking data, not customs statistics. Port calls and transits are counts of ships; a change is described here, not explained.</footer>
   </div>);
 }
-function useMeta() { const q = useQ("run: data_meta -> { select: port_data_end, last_complete_month, chokepoint_data_end, extracted_utc, events_last_from }"); return { q, meta: q.rows && q.rows[0] }; }
+function useMeta() { const q = useQ("run: data_meta -> { select: port_data_end, last_complete_month, last_complete_week, chokepoint_data_end, extracted_utc, events_last_from }"); return { q, meta: q.rows && q.rows[0] }; }
 // ===== end shared layer =====
 
 const HOVER_TREND = { x: { field: "period_start", type: "temporal" }, y: { field: "index_2019", type: "quantitative" } };
