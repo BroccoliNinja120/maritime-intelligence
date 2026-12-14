@@ -1,7 +1,7 @@
 const EV_COLORS = { "Tropical cyclone": "#5aa9ff", Flood: "#3fd0c9", Earthquake: "#f2a65a", Wildfire: "#e8734a", Drought: "#e8d36a", Volcano: "#b78cf5", Other: "#8fb0c8" };
 const EV_TYPES = Object.keys(EV_COLORS);
 const tipYear = (r) => `${r.event_year}, ${r.event_type}\nConfirmed events: ${fmtInt(r.event_count)}`;
-const tipCty = (r) => `${r.country_label}\nConfirmed events: ${fmtInt(r.event_count)}`;
+const tipCty = (r) => `${r.country_label}\nEvents naming this country: ${fmtInt(r.event_count)}`;
 const tipEv = (r) => `${r.event_name}\n${r.event_type} in ${r.country}\n${fmtDate(r.from_date)} to ${fmtDate(r.to_date)} (${r.duration_days} days)\nPorts listed by PortWatch: ${fmtInt(r.n_affectedports || 0)}`;
 const tipAn = (r) => `${r.chokepoint_name}\nDays flagged: ${r.anomaly_days} (${r.low_days} low, ${r.high_days} high)\nTestable days: ${fmtInt(r.testable_days)}\nStatistical flags, not events`;
 const pctU = (x) => fmtPct(x);
@@ -17,7 +17,7 @@ function Body({ meta }) {
   const qEvents = useQ(`run: disruptions -> { where: ${W}  group_by: eventid, event_name, event_type, country, from_date, to_date, duration_days, n_affectedports, lat, lon  order_by: from_date desc  limit: 200 }`);
   const qKpi = useQ(`run: disruptions -> { where: ${W}  aggregate: event_count, avg_duration_days, events_without_ports, latest_event_start }`);
   const qPortsHit = useQ(`run: disruption_ports -> { where: ${W}  aggregate: affected_ports }`);
-  const qCty = useQ(`run: disruptions -> { where: ${W}  group_by: country_label is country ?? 'Not stated'  aggregate: event_count  order_by: event_count desc, country_label  limit: 10 }`);
+  const qCty = useQ(`run: disruption_countries -> { where: ${W}  group_by: country_label is country_name  aggregate: event_count is events_naming  order_by: event_count desc, country_label  limit: 10 }`);
   const qAn = useQ(`run: chokepoint_anomalies -> { where: true${year === "All years" ? "" : ` and anomaly_year = ${Number(year)}`}  group_by: chokepoint_name  aggregate: anomaly_days, low_days, high_days, testable_days  order_by: anomaly_days desc, chokepoint_name  limit: 10 }`);
   const events = qEvents.rows || [];
   const E = events.find((e) => String(e.eventid) === String(eid)) || events.find((e) => e.n_affectedports > 0) || events[0];
@@ -35,7 +35,7 @@ function Body({ meta }) {
 
   const yearSpec = useMemo(() => ({ padding: { left: 46, right: 26, top: 8, bottom: 70 }, mark: { type: "bar" }, encoding: { x: { field: "event_year", type: "ordinal", title: null, axis: { labelAngle: 0 } }, y: { field: "event_count", type: "quantitative", title: "Confirmed events", stack: "zero" },
     color: { field: "event_type", type: "nominal", scale: { domain: EV_TYPES, range: EV_TYPES.map((t) => EV_COLORS[t]) }, legend: { title: null, orient: "bottom", columns: 3 } } } }), []);
-  const ctySpec = useMemo(() => ({ padding: { left: 110, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.teal, cornerRadiusEnd: 3 }, encoding: { y: { field: "country_label", type: "nominal", sort: "-x", title: null, axis: { labelLimit: 104 } }, x: { field: "event_count", type: "quantitative", title: "Confirmed events", axis: { tickMinStep: 1 } } } }), []);
+  const ctySpec = useMemo(() => ({ padding: { left: 110, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.teal, cornerRadiusEnd: 3 }, encoding: { y: { field: "country_label", type: "nominal", sort: "-x", title: null, axis: { labelLimit: 104 } }, x: { field: "event_count", type: "quantitative", title: "Events naming the country", axis: { tickMinStep: 1 } } } }), []);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "size", sizeTitle: "Ports listed (min. 1)", colorField: "event_type", colorTitle: "Event type", colorScale: { type: "nominal", scale: { domain: EV_TYPES, range: EV_TYPES.map((t) => EV_COLORS[t]) } }, sizeRange: [30, 600], tooltip: [] }), []);
   const anSpec = useMemo(() => ({ padding: { left: 130, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.amber, cornerRadiusEnd: 3 }, encoding: { y: { field: "chokepoint_name", type: "nominal", sort: "-x", title: null }, x: { field: "anomaly_days", type: "quantitative", title: "Days flagged as statistically unusual", axis: { tickMinStep: 1 } } } }), []);
 
@@ -53,7 +53,7 @@ function Body({ meta }) {
     </div>
     <div className="grid g2">
       <Card title="Confirmed events per year, by type" note="Counts of events published by PortWatch (all years, selected type)." q={qByYear} h={280}><Chart spec={yearSpec} data={byYear} height={280} tip={tipYear} /></Card>
-      <Card title="Countries with the most events" note="Selected type and year. Some PortWatch events name several countries; they are counted as listed." q={qCty} h={280}><Chart spec={ctySpec} data={qCty.rows || []} height={280} tip={tipCty} /></Card>
+      <Card title="Countries named in the most events" note="Selected type and year. One event can name several countries and counts under each, so bars add up to more than the number of events." q={qCty} h={280}><Chart spec={ctySpec} data={qCty.rows || []} height={280} tip={tipCty} /></Card>
     </div>
     <div className="grid g2">
       <Card title="Where events were centred" note="Bubble size = number of ports PortWatch lists (events with none shown smallest). Colour = event type." q={qEvents} h={320}><Chart spec={mapSpec} data={evMap} aspect={0.62} tip={tipEv} /></Card>

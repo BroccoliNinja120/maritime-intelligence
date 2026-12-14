@@ -51,7 +51,7 @@ function Body({ meta }) {
   const heat = useMemo(() => { const months = [...new Set((qHeat.rows || []).map((r) => fmtDate(r.period_start)))].sort().slice(-12); const by = {};
     (qHeat.rows || []).forEach((r) => { (by[r.chokepoint_name] = by[r.chokepoint_name] || {})[fmtDate(r.period_start)] = r.yoy; }); return { months, by }; }, [qHeat.rows]);
   const order = (qList.rows || []).map((r) => r.chokepoint_name);
-  const cell = (v) => v == null ? { background: "transparent" } : { background: v >= 0 ? `rgba(63,208,201,${Math.min(0.75, Math.abs(v) * 1.6)})` : `rgba(242,166,90,${Math.min(0.75, Math.abs(v) * 1.6)})` };
+  const cell = (v) => v == null ? { background: "transparent" } : { background: v >= 0 ? `rgba(47,194,186,${Math.min(0.85, 0.15 + Math.abs(v) * 1.6)})` : `rgba(224,137,58,${Math.min(0.85, 0.15 + Math.abs(v) * 1.6)})` };
 
   return (<>
     <div className="bar"><Select label="Chokepoint" value={cp} options={order.length ? order : [cp]} onChange={setCp} />
@@ -72,9 +72,9 @@ function Body({ meta }) {
     <div className="grid g3">
       <Card title="Vessel types, last 12 months" note={`Share of ${cp} transits by vessel type.`} q={qType} h={200}><Chart spec={typeSpec} data={typeData} height={200} tip={tipType} /></Card>
       <Card title="Year-on-year change by chokepoint (last 12 complete months)" note="Teal = more transits than the same month a year earlier, orange = fewer. Click a row to select it." q={{ loading: qHeat.loading || qList.loading, error: qHeat.error }} h={300} style={{ gridColumn: "span 2" }}>
-        <div className="scroll"><table><thead><tr><th>Chokepoint</th>{heat.months.map((m) => <th key={m}>{m.slice(2, 7)}</th>)}</tr></thead>
-          <tbody>{order.map((n) => <tr key={n} onClick={() => setCp(n)} style={{ cursor: "pointer", background: n === cp ? "#0f3555" : "transparent" }}><td>{n}</td>{heat.months.map((m) => { const v = (heat.by[n] || {})[m]; return <td key={m} style={cell(v)} title={`${n}, ${m}: ${fmtPct(v)}`}>{v == null ? "–" : Math.round(v * 100)}</td>; })}</tr>)}</tbody></table></div>
-        <p className="note" style={{ marginTop: 6 }}>Cells show % change in monthly transits.</p></Card>
+        <div className="scroll" style={{ maxHeight: "none", overflow: "visible" }}><table><thead><tr><th>Chokepoint</th>{heat.months.map((m) => <th key={m}>{m.slice(2, 7)}</th>)}</tr></thead>
+          <tbody>{order.map((n) => <tr key={n} onClick={() => setCp(n)} style={{ cursor: "pointer", background: n === cp ? "#0f3555" : "transparent" }}><td>{n}</td>{heat.months.map((m) => { const v = (heat.by[n] || {})[m]; return <td key={m} style={cell(v)} title={`${n}, ${m}: ${fmtPct(v)}`}>{v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(Math.round(v * 100)) + "%"}</td>; })}</tr>)}</tbody></table></div>
+        <p className="note" style={{ marginTop: 6 }}>Cells show the % change in monthly transits versus the same month a year earlier (column headings are year-month).</p></Card>
     </div>
     <Card title="Where the 28 chokepoints are" note="Bubble size = transits in the last complete month; colour = change versus the same month a year earlier." q={qMap} h={380}>
       <Chart spec={mapSpec} data={mapData} aspect={0.62} tip={tipMap} /></Card>

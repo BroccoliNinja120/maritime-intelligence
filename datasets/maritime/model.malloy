@@ -415,6 +415,25 @@ source: disruption_ports is duckdb.sql("""
     events_hit is disruption.event_count
 }
 
+#" Bridge of disruption events to the COUNTRIES PortWatch names in the event's country field: one row per event-country pair.
+#(agent) PortWatch lists several countries in one field for some events (e.g. a cyclone crossing Philippines and Vietnam). An event counts once under EACH country it names, so per-country counts add up to more than the number of events: say 'events naming the country'. Names are harmonised to the port naming (Viet Nam -> Vietnam, Taiwan -> Taiwan Province of China, Hong Kong/Macao Special Administrative Region -> Hong Kong SAR/Macao SAR). Events with no country (chokepoint or port-strike events) appear as 'No country listed'. Never sum event counts across countries to count events.
+source: disruption_countries is duckdb.sql("""
+  SELECT eventid, CASE c WHEN 'Viet Nam' THEN 'Vietnam' WHEN 'Taiwan' THEN 'Taiwan Province of China'
+    WHEN 'Hong Kong Special Administrative Region' THEN 'Hong Kong SAR' WHEN 'Macao Special Administrative Region' THEN 'Macao SAR'
+    WHEN 'Democratic Republic of Congo' THEN 'Democratic Republic of the Congo' ELSE c END AS country_name
+  FROM (SELECT eventid, coalesce(nullif(trim(unnest(regexp_split_to_array(coalesce(country, ''), '[;,]'))), ''), 'No country listed') AS c FROM disruptions)
+""") extend {
+  join_one: disruption is disruptions on eventid = disruption.eventid
+  dimension:
+    #" Event type label.
+    event_type is disruption.event_type
+    #" Calendar year the event started.
+    event_year is disruption.event_year
+  measure:
+    #" Distinct events naming the country.
+    events_naming is count(eventid)
+}
+
 #" Bridge of disruption events to affected CHOKEPOINTS (PortWatch lists a few events against chokepoints instead of ports).
 source: disruption_chokepoints is duckdb.sql("""
   SELECT eventid, p AS portid FROM (SELECT eventid, trim(unnest(string_split(affectedports, ';'))) AS p

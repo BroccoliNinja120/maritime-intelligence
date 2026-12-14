@@ -212,6 +212,10 @@ Q = [
  ("Q45 Port Intelligence peers: country ports' est. tonnes (last 12 months) sum equals country-level",
   "run: port_activity -> { where: is_complete and country = 'The Netherlands' and period_start >= @2025-12-01  aggregate: calls, est_trade_tonnes }",
   "select sum(portcalls), sum(import)+sum(export) from pd d join ports p using(portid) where p.country='The Netherlands' and d.date >= DATE '2025-12-01' and d.date <= DATE '2026-11-30'"),
+ ("Q46 Events naming a country: Philippines (multi-country field split), and events with no country",
+  "run: disruption_countries -> { where: country_name = 'Philippines' or country_name = 'Vietnam' or country_name = 'No country listed' group_by: country_name aggregate: events_naming order_by: country_name }",
+  "with t as (select eventid, trim(unnest(regexp_split_to_array(coalesce(country,''),'[;,]'))) c from dis), n as (select eventid, case c when 'Viet Nam' then 'Vietnam' when '' then 'No country listed' else c end c from t) "
+  "select c, count(distinct eventid) from n where c in ('Philippines','Vietnam','No country listed') group by 1 order by 1"),
 ]
 
 def rows(res): return [list(r.values()) for r in res]

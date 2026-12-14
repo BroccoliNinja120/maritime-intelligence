@@ -1,12 +1,12 @@
 // ===== shared layer (inlined into every dashboard by scripts/build_dashboards.py) =====
 const LAND = /*LAND*/null/*END*/;
-const C = { bg: "#06121f", card: "#0b2036", border: "#17405f", text: "#e6f1fb", muted: "#8fb0c8", teal: "#3fd0c9",
+const C = { bg: "#06121f", card: "#0b2036", border: "#17405f", text: "#e6f1fb", muted: "#a8c3d9", teal: "#3fd0c9",
   blue: "#5aa9ff", amber: "#f2a65a", grid: "#14324d", sea: "#081a2c", land: "#15385a" };
 const TYPE_COLORS = { Container: "#3fd0c9", "Dry bulk": "#5aa9ff", "General cargo": "#b78cf5", "Ro-Ro": "#f2a65a", Tanker: "#e8d36a" };
 const CSS = `
 .mi{background:${C.bg};color:${C.text};font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 18px 28px;min-height:100vh;box-sizing:border-box}
 .mi *{box-sizing:border-box}
-.mi h1{font-size:22px;margin:0;letter-spacing:.2px}
+.mi h1{font-size:24px;margin:0;letter-spacing:.2px}
 .mi .sub{color:${C.muted};font-size:13px;margin:4px 0 12px;max-width:900px;line-height:1.4}
 .mi .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 14px}
 .mi .chip{background:#0a2a45;border:1px solid ${C.border};border-radius:999px;padding:4px 10px;font-size:12px;color:${C.muted}}
@@ -18,7 +18,7 @@ const CSS = `
 .mi .g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .mi .g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .mi .card{background:${C.card};border:1px solid ${C.border};border-radius:12px;padding:12px 14px;min-width:0}
-.mi .card h3{font-size:14px;margin:0 0 2px}
+.mi .card h3{font-size:15px;margin:0 0 2px}
 .mi .note{color:${C.muted};font-size:12px;margin:0 0 8px;line-height:1.35}
 .mi .kpi .lab{color:${C.muted};font-size:12px}
 .mi .kpi .val{font-size:26px;font-weight:650;margin:2px 0;font-variant-numeric:tabular-nums}
@@ -74,7 +74,7 @@ const mkType = (m) => (typeof m === "string" ? m : m && m.type);
 function decorate(node, hover) {
   const n = { ...node };
   if (n.layer) n.layer = n.layer.map((l) => decorate(l)).concat(hover ? [{ mark: { type: "point", opacity: 0, size: 220 }, encoding: { x: hover.x, y: hover.y, description: { field: "_tip", type: "nominal" } } }] : []);
-  else if (["bar", "rect", "circle", "point"].includes(mkType(n.mark)) && n.encoding && !n.encoding.description) n.encoding = { ...n.encoding, description: { field: "_tip", type: "nominal" } };
+  else if (["bar", "rect", "circle", "point", "text"].includes(mkType(n.mark)) && n.encoding && !n.encoding.description) n.encoding = { ...n.encoding, description: { field: "_tip", type: "nominal" } };
   else if (hover && n.mark) return { layer: [n, { mark: { type: "point", opacity: 0, size: 220 }, encoding: { x: hover.x, y: hover.y, description: { field: "_tip", type: "nominal" } } }] };
   return n;
 }
@@ -90,10 +90,11 @@ function Chart({ spec, data, height = 260, aspect, tip, hover }) {
   const projFor = () => { const bb = spec.projection.bbox; if (!bb) return { type: "equalEarth", scale: Math.min(W / 5.45, H / 2.75), translate: [W / 2, H / 2] };
     const x0 = bb[0] - 1.5, x1 = bb[2] + 1.5, y0 = bb[1] - 1.5, y1 = bb[3] + 1.5; const xr = (x1 - x0) * Math.PI / 180, yr = Math.abs(my(y1) - my(y0));
     return { type: "mercator", scale: Math.min(600, 0.85 * Math.min(W / xr, H / yr)), center: [(x0 + x1) / 2, (y0 + y1) / 2], translate: [W / 2, H / 2] }; };
+  const narrow = w < 430;
   const sp = isMap ? { ...base, projection: projFor() } : base;
-  const full = useMemo(() => ({ background: "transparent", autosize: { type: "pad", contains: "padding" }, padding: isMap ? { left: 6, right: 8, top: 4, bottom: 44 } : { left: 46, right: 10, top: 8, bottom: 40 }, ...sp, width: W, height: H,
-    config: { view: { stroke: null }, axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 11, titleFontSize: 11 },
-      legend: { labelColor: C.muted, titleColor: C.muted, labelFontSize: 11, titleFontSize: 11 }, title: { color: C.text } } }), [sp, W, H]);
+  const full = useMemo(() => ({ background: "transparent", autosize: { type: "pad", contains: "padding" }, padding: isMap ? { left: 6, right: 8, top: 4, bottom: narrow ? 70 : 44 } : { left: 46, right: 24, top: 8, bottom: narrow ? 64 : 40 }, ...sp, width: W, height: H,
+    config: { view: { stroke: null }, axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 12, titleFontSize: 12, titlePadding: 8 },
+      legend: { labelColor: C.muted, titleColor: C.muted, labelFontSize: 12, titleFontSize: 12, labelLimit: 170, ...(narrow ? { columns: 1 } : {}) }, title: { color: C.text } } }), [sp, W, H, narrow]);
   const onMove = (e) => { const t = e.target && e.target.closest ? e.target.closest("[aria-label]") : null; const txt = t && t.getAttribute("aria-label");
     if (!txt || txt.indexOf("\n") < 0 && txt.length < 3) { if (tp) setTp(null); return; }
     const box = ref.current.getBoundingClientRect(); setTp({ x: Math.min(e.clientX - box.left + 12, Math.max(0, box.width - 230)), y: e.clientY - box.top + 14, txt }); };

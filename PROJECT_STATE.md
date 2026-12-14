@@ -28,3 +28,6 @@ Built locally: Global Maritime Overview + Chokepoint Monitoring (responsive, too
 
 ## Phase 3 (2026-12-14)
 Built locally: Port Intelligence and Supply Chain Disruptions dashboards (ports, disruptions); 48/48 benchmarks; desktop + phone checked in static preview. UI backlog in docs/UI_BACKLOG.md (final polish). NOT yet published (v5 pending approval). Next: P4 polish, P5 publish + hosted check, P6 Pages mirror after security review, demo video, written reports, user testing.
+
+## Update (2026-12-14, later)
+v5 published (main@238b80d): health ok, 48/48 benchmarks pass against hosted data, live connector matches local. Local since v5: country bridge (D-031), UI pass 1 (D-032), benchmarks 49/49. v6 publish pending approval. Hosted browser check of all four dashboards still outstanding (Chrome extension not connected).
