@@ -53,3 +53,34 @@ Mark each box; note the dashboard and what you saw for any failure. First load o
 
 ## G. Sign-off
 - [ ] Anything failing above is listed in docs/UI_BACKLOG.md with dashboard and screen width.
+
+
+## FINAL REVIEW ROUND (v9, live) - one pass, about 25 minutes
+Admin account first, Chrome, desktop (>=1366 px). First load after idle may take ~45 s. Write "OK" or the dashboard + what you saw. Items already confirmed on v8 (KPI values, filters, tooltips, BAVI-26 default) only need a glance.
+**1. Global Maritime Overview**
+- [ ] KPIs 140,543 / -6.2% / -4.7% / 94 / 1.92 bn / -5.7%.
+- [ ] "Port calls by vessel type": first and last bars fully visible; legend not cut off.
+- [ ] Regional YoY chart: axis labels read like "Dec 2023", years visible; no "-0%" in the heatmap; no 2019 row.
+- [ ] Top 15 countries: every bar complete, numbers at bar ends, axis ends beyond the longest bar, Türkiye shown correctly. Select Europe: chart and KPIs change.
+- [ ] Map: whole map visible, both legends visible, no big blank gap, note says top 1,500 ports.
+**2. Chokepoint Monitoring (Suez Canal)**
+- [ ] KPIs 1,349 / +4.7% / 48 / 60 / 57.1 m / 1 unusual day.
+- [ ] "Daily transits" y-axis title visible; legend title "Statistically unusual day" complete.
+- [ ] Map is larger, with the vessel-type card and "Busiest chokepoints" list beside it; clicking a list row or table row changes the selection.
+- [ ] YoY table full width, no empty gap beside the vessel-type chart.
+**3. Port Intelligence (Rotterdam)**
+- [ ] KPIs 29,927 / -0.9% / 342.6 m / -3.2% / 73% / #1 / #7 / 82.
+- [ ] "Last 26 weeks" and monthly charts: left axis title visible, right end not cut.
+- [ ] Peer table tonnes read like 342.6M / 55.0M / 265.8K (hover shows full value); click a row: KPIs and highlight update.
+- [ ] Map shows a detailed coastline and labels; try Singapore, United States, France, Malta, Iceland. (Overlapping labels in Malta are a known minor limitation.)
+**4. Supply Chain Disruptions**
+- [ ] KPIs 132 / 280 / 18.3 d / 44 / 14 Aug 2026; BAVI-26 selected: 37 ports, 2.78, -35.6%, -29.9%.
+- [ ] Countries chart: China 21 bar complete with label, axis reaches 25 (ticks 0-25), India 15, Philippines 13.
+- [ ] Anomaly chart readable; event table scrolls; small-sample warning appears for events with <5 ports.
+**5. Non-admin access (second Google account)**
+- [ ] Signs in; exactly four dashboards listed; "Map check (internal)" NOT visible; all four load.
+**6. Devices**
+- [ ] Phone (real): no sideways scroll, KPIs two per row, heatmap cells colour only, map legends not cut.
+- [ ] Tablet (real or portrait): layouts readable.
+- [ ] Browser console (F12): no red errors on any dashboard.
+When all boxes pass, tell me and I will mark acceptance complete; any failure: send dashboard, width, screenshot.

@@ -118,3 +118,15 @@ Status key: **[local]** verified locally in the static preview (Chrome-based bro
 - Tablet (768 px) and phone checks are emulated widths only; real-device testing is NOT done.
 - Hosted rendering of v9, non-admin sign-in and map_check visibility remain untested. Full acceptance is NOT complete.
 - Server performance of v9 not measured (not published); the only server-side change is a larger Ports page (+~150 KB gzip).
+
+## v9 PUBLISHED (main@8467ecd, 55 files, 612 KB archive, 2026-12-14) - post-publish checks
+**Automated / scripted (not manual):**
+- Deployment: `malloyyo publish prod` -> "maritime v9". Health `{"status":"ok","postgres":"ok","version":"0.2.87"}` (0.13-0.48 s). Rollback tags rollback-live-v2/v6/v7/v8 exist locally and on origin.
+- 53/53 benchmarks pass against HOSTED data.
+- Connector parity with v8: country ranking China 21, India 15, Philippines 13, Afghanistan 9, Mexico 9; Nov 2026 core-port calls 140,543, YoY -6.18% (= -6.2%). BAVI-26 comparison covered by the benchmarks.
+- Responsive audit (local static preview of the published commit, iframe widths) 1366/1024/390 px, all four dashboards: no page overflow, no chart overflow, no clipped text, no error cards, no Infinity/NaN/undefined/null. Together with the earlier 1920/1440/1100/768/375 run, all seven requested widths are covered (local emulation only).
+- Load timing (local preview, local data, 1366 px, time to all charts drawn): Overview 1.6 s, Port Intelligence 1.8 s (cold and repeat). The 50 m coastline costs roughly 0.2 s of extra client work locally. HOSTED cold/warm page timing is NOT measured (pages need a Google sign-in and Claude in Chrome is not connected); warm hosted query latency 0.12-0.7 s via the connector.
+- VM e2-micro CPU (5-min max, Cloud Monitoring, read only): 22-25% idle/normal; 48% during publish and the 53-benchmark run at about 12:00 UTC (no burst above 100% this time). Memory is not measurable without SSH (not used, to leave project SSH keys untouched).
+- Console: no errors on the final build in the local preview (older pane entries belong to intermediate builds and a missing test harness file).
+
+**Still open:** manual hosted visual verification of v9 (admin), non-admin sign-in and map_check hidden, real tablet/phone, hosted page timings. Full acceptance is NOT complete.

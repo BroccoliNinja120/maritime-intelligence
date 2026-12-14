@@ -46,3 +46,6 @@ v8 live (main@7202a6a), tags rollback-live-v6/v7. 53/53 hosted benchmarks, conne
 
 ## Update (2026-12-14, v9 candidate)
 Live = v8 (tag rollback-live-v8). v9 candidate (UI refinement, coordinated pass) committed locally, NOT published; awaiting admin approval. Root cause of chart clipping found (Vega pad autosize) and fixed with autosize fit. 53/53 benchmarks, 35/35 formatter checks, overflow audit clean. Acceptance NOT complete (hosted v9, non-admin, real devices pending).
+
+## Update (2026-12-14, v9 LIVE)
+v9 published (main@8467ecd); rollback tag rollback-live-v8. 53/53 hosted benchmarks, health ok, parity ok, responsive audit clean at 7 widths (local). Waiting for admin final review round (docs/ACCEPTANCE_CHECKLIST.md) incl. non-admin and real devices. Next phases: user testing, security review then public repo, demo video, written reports.
