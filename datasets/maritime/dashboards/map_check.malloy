@@ -1,0 +1,11 @@
+##! experimental.access_modifiers
+import "../model.malloy"
+
+#" Hosted-path check: custom component, world map with embedded coastline. Admin-only.
+# artifact { title="Map check (internal)" private }
+query: map_check is port_activity -> {
+  where: is_complete and period_year = 2025
+  aggregate: calls
+  nest:
+    by_port is { group_by: port_name, lat is port.lat, lon is port.lon  aggregate: calls  order_by: calls desc  limit: 1500 }
+}
