@@ -24,4 +24,4 @@ docs/DASHBOARD_PLAN.md drafted (4 dashboards, architecture, perf, limits); WAITI
 On approval: run gate B, verify project is billed to the education account, then propose gate C.
 
 ## Phase 2 (2026-12-14)
-Built locally: Global Maritime Overview + Chokepoint Monitoring (responsive, tooltips, size legends, skeleton loaders, freshness chips, definitions, Claude prompts). Benchmarks 43/43. Found+fixed lag() cross-group bug (D-027). NOT yet published (v4 pending approval); hosted check pending. Next: P3 Port Intelligence + Disruptions.
+Built locally: Global Maritime Overview + Chokepoint Monitoring (responsive, tooltips, size legends, skeleton loaders, freshness chips, definitions, Claude prompts). Benchmarks 43/43. Found+fixed lag() cross-group bug (D-027). Published as v4 (main@e834606); health ok; hosted YoY by region matches local benchmark. Browser check of the two dashboards on the live server still to do (Chrome extension was not connected). Next: P3 Port Intelligence + Disruptions.
