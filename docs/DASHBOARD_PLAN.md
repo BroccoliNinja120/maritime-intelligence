@@ -68,3 +68,10 @@ Tonnes are modelled estimates, not customs data; port calls are not congestion o
 
 ## 8. Phases and approval gates
 P0 spikes (maps, jsx, theme) -> P1 pipeline + model additions + benchmarks (local) -> P2 Chokepoints + Overview (strongest data) -> P3 Port Intelligence + Disruptions -> P4 polish: nav, definitions, freshness, mobile check, load test -> P5 publish to server (your OK) + upload 3 small files (your OK) -> P6 static mirror after security review + demo video script.
+
+## 9. Phase 0 outcome (2026-12-14)
+- **World dot-map WORKS** via a custom `dashboards/<name>.jsx`: `useQuery({query:"<named query>"})` then `<VegaChart spec data={rows}>` (equal-earth projection, 1,500 port lat/lon circles sized by calls, custom navy theme/background). Reference: `docs/spike_worldmap.jsx.txt`. Earlier failures were my misuse (`malloy=`/`query=` props vs the named-query pattern; the `useQuery` data lives in a nested `by_port` array).
+- Verified in a static bundle (`malloyyo dashboard bundle`, DuckDB-WASM in the browser) reading Parquet over HTTP: first query ~15-20 s cold (WASM + Parquet download), then rendered. Custom React theming works.
+- **Not verified**: the dev-server/hosted path. The Browser pane blocks the iframe Malloyyo uses (ERR_BLOCKED_BY_CLIENT), so it must be checked in a normal browser after publishing; same component code is used.
+- **Gotchas**: static bundles need Parquet reachable by the page (CORS - my GCS bucket sends no CORS header, so the public Pages mirror needs bucket CORS or bundled copies of the files: decide at P6); `shape_map` stays US-only; no land outlines (no network for world topojson), so the map shows ports only unless I embed a simplified coastline (small, optional).
+- Decision: custom `.jsx` dashboards (not tag-only) are viable; R1 downgraded to Medium (hosted check pending).

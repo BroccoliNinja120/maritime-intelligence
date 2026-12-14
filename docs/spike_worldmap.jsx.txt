@@ -1,0 +1,32 @@
+import React from "react";
+import { VegaChart, useQuery } from "@malloyyo/dashboard";
+
+const spec = {
+  width: 760, height: 380,
+  background: "#0a1f33",
+  projection: { type: "equalEarth" },
+  layer: [
+    { data: { sphere: true }, mark: { type: "geoshape", fill: "#0d2a45", stroke: "#1f5a8a" } },
+    { data: { graticule: true }, mark: { type: "geoshape", fill: null, stroke: "#1a4469", strokeWidth: 0.4 } },
+    { mark: { type: "circle", opacity: 0.75, tooltip: true },
+      encoding: {
+        longitude: { field: "lon", type: "quantitative" },
+        latitude: { field: "lat", type: "quantitative" },
+        size: { field: "calls", type: "quantitative", scale: { range: [6, 500] }, legend: null },
+        color: { value: "#3fd0c9" },
+        tooltip: [{ field: "port_name" }, { field: "calls", format: "," }]
+      } }
+  ]
+};
+
+export default function Dashboard({ givens }) {
+  const { rows, loading, error } = useQuery({ query: "worldmap", givens });
+  const ports = rows?.[0]?.by_port || [];
+  return (
+    <div style={{ background: "#06121f", color: "#e6f1fb", padding: 20, minHeight: 500, fontFamily: "system-ui" }}>
+      <h2 style={{ margin: 0 }}>Maritime Intelligence – spike</h2>
+      <p style={{ opacity: 0.7 }}>loading={String(loading)} ports={ports.length} error={error ? String(error.message || error) : "none"}</p>
+      {ports.length ? <VegaChart spec={spec} data={ports} /> : null}
+    </div>
+  );
+}
