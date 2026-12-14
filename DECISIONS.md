@@ -58,6 +58,9 @@ Root cause: malloyyo 0.2.87 CLI opens the browser with `cmd /c start "" <url>`; 
 ## D-019 First publish (2026-12-13)
 `malloyyo publish -i <url> --repo maritime/maritime-intelligence --create-datasets` -> dataset maritime v1 created, compiled on server. Committed malloy-config.json now carries a `malloyyo.targets.prod` block (url, dataset, repo; no secrets) so `malloyyo status prod` / `publish prod` work. Repo label is a placeholder until a GitHub repo exists.
 
+## D-020 Downsize to e2-micro (2026-12-14)
+After connector verification, stopped VM, set-machine-type e2-micro, restarted (health ok in ~2 min). Running: 506/953 MB RAM, swap 64 MB; malloyyo container ~100 MB, postgres ~41 MB. Latency: cold first query ~44 s (Parquet + compile warm-up), then 2-4 s. Cost now ~ $3.65/mo (IP) + free-tier VM/disk. Risk: cold starts and heavy queries; fallback e2-small (~$17/mo). Consider a keep-warm query before demos/testing.
+
 ## Problems solved
 - `import`/`export` are Malloy keywords: renamed to tonnes_in/tonnes_out in the SQL layer.
 - Source `include` public fields cannot be redefined as dimensions; leave pass-through columns undocumented.
