@@ -11,6 +11,9 @@ Stage 4 (data hosting): plan v2.1: prices verified, plan C chosen (build e2-medi
 ## Cloud resources (gate B, 2026-12-13)
 Project maritime-intel-19870 (billed to education account; billingEnabled=true). Budget maritime-50usd-gross: $50, gross (credits excluded), alerts at $5/$10/$25/$40/$50. APIs enabled: billingbudgets only. Bucket gs://maritime-intel-19870-data (us-west1, uniform access): 8 Parquet files under maritime/ (26.8 MiB); allUsers = legacyObjectReader only (no listing, no write; anonymous GET 200, list 403, PUT/DELETE 403). malloy-config.json points to it; benchmark 18/18 on the hosted files. No VM/IP yet.
 
+## Dashboards (2026-12-14)
+docs/DASHBOARD_PLAN.md drafted (4 dashboards, architecture, perf, limits); WAITING for approval. Spike findings: shape_map = US states only; point_map and custom VegaChart dot-map not rendering yet (risk R1).
+
 ## Needs you
 1. DuckDNS name: maritime-intelligence.duckdns.org (resolves; currently your home IP, to be pointed at the VM static IP later).
 2. OAuth redirect URI https://maritime-intelligence.duckdns.org/api/auth/callback/google ACCEPTED by Google (2026-12-13). Secret stays in Console / hidden prompt only.
