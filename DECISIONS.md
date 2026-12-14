@@ -61,6 +61,9 @@ Root cause: malloyyo 0.2.87 CLI opens the browser with `cmd /c start "" <url>`; 
 ## D-020 Downsize to e2-micro (2026-12-14)
 After connector verification, stopped VM, set-machine-type e2-micro, restarted (health ok in ~2 min). Running: 506/953 MB RAM, swap 64 MB; malloyyo container ~100 MB, postgres ~41 MB. Latency: cold first query ~44 s (Parquet + compile warm-up), then 2-4 s. Cost now ~ $3.65/mo (IP) + free-tier VM/disk. Risk: cold starts and heavy queries; fallback e2-small (~$17/mo). Consider a keep-warm query before demos/testing.
 
+## D-021 GitHub repo (2026-12-14)
+gh 2.106.1 installed; private repo BroccoliNinja120/maritime-intelligence created and main pushed. Config repo label updated to the real name (takes effect at next publish). Public-flip checklist: secret scan, commit-email decision (noreply), remove unneeded docs, README polish.
+
 ## Problems solved
 - `import`/`export` are Malloy keywords: renamed to tonnes_in/tonnes_out in the SQL layer.
 - Source `include` public fields cannot be redefined as dimensions; leave pass-through columns undocumented.

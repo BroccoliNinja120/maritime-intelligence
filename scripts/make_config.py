@@ -15,6 +15,6 @@ sql = " ".join(f"CREATE OR REPLACE VIEW {t} AS SELECT * FROM read_parquet('{base
 cfg = {"includeDefaultConnections": False, "connections": {"duckdb": {"is": "duckdb", "setupSQL": sql}}}
 if not a.local:  # publish target (no secrets)
     cfg["malloyyo"] = {"targets": {"prod": {"url": "https://maritime-intelligence.duckdns.org",
-                                            "dataset": "maritime", "repo": "maritime/maritime-intelligence"}}}
+                                            "dataset": "maritime", "repo": "BroccoliNinja120/maritime-intelligence"}}}
 out = root / ("malloy-config-local.json" if a.local else "malloy-config.json")
 out.write_text(json.dumps(cfg, indent=2) + "\n"); print("wrote", out.name)

@@ -11,7 +11,7 @@
       "prod": {
         "url": "https://maritime-intelligence.duckdns.org",
         "dataset": "maritime",
-        "repo": "maritime/maritime-intelligence"
+        "repo": "BroccoliNinja120/maritime-intelligence"
       }
     }
   }
