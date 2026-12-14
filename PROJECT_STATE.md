@@ -64,3 +64,6 @@ v11 published (main@c255290). Rollback: git checkout rollback-live-v10 (dbe4dfe)
 
 ## Update (2026-12-14, v12 candidate)
 Live = v11 (c255290; rollback tag rollback-live-v10 kept). v12 candidate (Disruptions port table states only) committed and pushed, NOT published, awaiting approval. Hosted BAVI-26 empty-table symptom not reproduced locally; hosted network check pending.
+
+## Update (2026-12-14, v12 LIVE)
+v12 published (main@cc4e521). Rollback: git checkout rollback-live-v11 (c255290) then malloyyo publish prod (needs approval). Health ok, 53/53 hosted benchmarks, parity ok, BAVI-26 query 37 rows. Feature freeze; waiting for admin hosted review (see FINAL ACCEPTANCE STATUS in docs/ACCEPTANCE_CHECKLIST.md). No v13 unless a material defect is confirmed.

@@ -115,3 +115,20 @@ If something fails, send the dashboard, browser width and a screenshot. Do not s
 - [ ] Phone width (real device): Overview and Ports map legends, including 40k, fully visible.
 - [ ] Still pending separately: Disruptions 2019 + reset, non-admin access (map_check hidden/denied), real devices, live console and network, hosted rendering performance.
 - [ ] Disruptions, event type Other: events HORMUZ-26 / US PORTS STRIKE / RED SEA TENSIONS / RESTRICTIONS PANAMA CANAL read "Other event (country not listed)" (event note, row hover, map tooltip); no word "null" anywhere; a known event still reads e.g. "Earthquake in Japan"; a multi-country event keeps both names.
+
+
+## FINAL ACCEPTANCE STATUS (after v12, 2026-12-14)
+### VERIFIED
+- [auto] Deployed commit cc4e521 (v12), health ok, 53/53 hosted benchmarks, MCP connector parity (China 21, India 15, Philippines 13; Nov 2026 calls 140,543, YoY -6.18%), hosted BAVI-26 query 37 rows, VM CPU 22-26% (61% peak at publish), rollback tags to v11.
+- [auto/local] 45 unit checks, 4 dashboards x 7 widths audit, filter and rapid-selection regression, all 132 events table states, simulated delayed/failed/empty responses.
+- [admin, hosted desktop, v10/v11 reviews] Overview, Chokepoints, Ports (incl. Cai Mep values, map labels, diagnostic ports=1500), Disruptions defaults, ranking order, axis labels, legends, layouts, Unicode, KPI values.
+### PENDING (admin / user)
+- [ ] Hosted v12: Disruptions BAVI-26 table shows 37 rows (Ningbo first); then check an event with no ports (note, no table) and the Network request for disruption_windows (status, time).
+- [ ] Hosted Disruptions 2019 filter and reset to All years; event type Other wording ("country not listed").
+- [ ] Non-admin Google account: navigation visibility and direct access to map_check (must be hidden/denied).
+- [ ] Real phone and tablet (map legends incl. 40k, KPIs, legends, tables).
+- [ ] Live browser console (F12) and failed network requests on all four dashboards.
+- [ ] Hosted page-rendering performance (cold/warm).
+- [ ] Pre-submission security review, then make repo public.
+### ACCEPTED LIMITATIONS
+Empty ranking charts show no bars/message; estimated PortWatch figures; VM memory not measured.
