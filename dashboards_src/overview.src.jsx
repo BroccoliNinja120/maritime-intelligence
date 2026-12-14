@@ -24,27 +24,27 @@ function Body({ meta }) {
   const tr = qTrend.rows || [], last = tr[tr.length - 1];
   const sum = (a) => a.reduce((s, r) => s + (r.calls_core || 0), 0);
   const ttm = tr.length >= 24 ? sum(tr.slice(-12)) / sum(tr.slice(-24, -12)) - 1 : null;
-  const heat = useMemo(() => tr.filter((r) => Number.isFinite(r.calls_yoy_pct)).map((r) => { const d = fmtDate(r.period_start); return { year: d.slice(0, 4), month: MONTHS[+d.slice(5, 7) - 1], calls_core: r.calls_core, calls_yoy_pct: r.calls_yoy_pct }; }), [qTrend.rows]);
+  const heat = useMemo(() => tr.filter((r) => Number.isFinite(r.calls_yoy_pct)).map((r) => { const d = fmtDate(r.period_start); return { year: d.slice(0, 4), month: MONTHS[+d.slice(5, 7) - 1], calls_core: r.calls_core, calls_yoy_pct: r.calls_yoy_pct, lbl: fmtPct0(r.calls_yoy_pct) }; }), [qTrend.rows]);
   const trendData = useMemo(() => tr.map((r) => ({ ...r, period_start: fmtDate(r.period_start) })), [qTrend.rows]);
   const regData = useMemo(() => (qReg.rows || []).filter((r) => ok(r.calls_yoy_pct)).map((r) => ({ ...r, period_start: fmtDate(r.period_start) })), [qReg.rows]);
   const vesData = useMemo(() => (qVes.rows || []).map((r) => ({ period_start: fmtDate(r.period_start), type: { container: "Container", dry_bulk: "Dry bulk", general_cargo: "General cargo", roro: "Ro-Ro", tanker: "Tanker" }[r.vessel_type] || r.vessel_type, calls: r.calls_by_type })), [qVes.rows]);
-  const ctyData = useMemo(() => (qCty.rows || []).map((r) => ({ ...r, tonnes_m: r.est_trade_tonnes / 1e6 })), [qCty.rows]);
+  const ctyData = useMemo(() => (qCty.rows || []).map((r) => ({ ...r, tonnes_m: r.est_trade_tonnes / 1e6, lbl: fmtCompact(r.est_trade_tonnes) })), [qCty.rows]);
 
   const trendSpec = useMemo(() => ({ layer: [
     { mark: { type: "rule", color: C.muted, strokeDash: [4, 4] }, encoding: { y: { datum: 100 } } },
     { mark: { type: "line", color: C.teal, strokeWidth: 2 }, encoding: { x: { field: "period_start", type: "temporal", title: null }, y: { field: "index_2019", type: "quantitative", title: "Index (2019 monthly average = 100)", scale: { zero: false } },
       tooltip: [{ field: "period_start", type: "temporal", title: "Month", format: "%b %Y" }, { field: "calls_core", title: "Port calls (core ports)", format: "," }, { field: "index_2019", title: "Index (2019 = 100)", format: ".1f" }, { field: "calls_yoy_pct", title: "Year on year", format: "+.1%" }] } }] }), []);
-  const heatSpec = useMemo(() => ({ encoding: { x: { field: "month", type: "ordinal", sort: MONTHS, title: null, axis: { labelAngle: 0 } }, y: { field: "year", type: "ordinal", title: null } }, layer: [
+  const heatSpec = useMemo(() => ({ padLeft: 40, encoding: { x: { field: "month", type: "ordinal", sort: MONTHS, title: null, axis: { labelAngle: 0 } }, y: { field: "year", type: "ordinal", title: null } }, layer: [
     { mark: { type: "rect", stroke: "#06121f", strokeWidth: 1 }, encoding: { color: { field: "calls_yoy_pct", type: "quantitative", scale: { domain: [-0.15, 0, 0.15], range: ["#e0893a", "#1f4a73", "#2fc2ba"], clamp: true, interpolate: "lab" }, legend: { title: "Year on year (%)", format: "+.0%", orient: "bottom", gradientLength: 160 } } } },
-    { mark: { type: "text", fontSize: 10, fontWeight: 600 }, encoding: { text: { field: "calls_yoy_pct", type: "quantitative", format: "+.0%" }, color: { value: "#f4fbff" } } }] }), []);
+    { mark: { type: "text", fontSize: 10, fontWeight: 600 }, encoding: { text: { field: "lbl", type: "nominal" }, color: { value: "#f4fbff" } } }] }), []);
   const regSpec = useMemo(() => ({ mark: { type: "line", strokeWidth: 2 }, encoding: { x: { field: "period_start", type: "temporal", title: null }, y: { field: "calls_yoy_pct", type: "quantitative", title: "Year on year", axis: { format: "+.0%" } },
     color: { field: "region", type: "nominal", scale: { domain: Object.keys(REGION_COLORS), range: Object.values(REGION_COLORS) }, legend: { title: null, orient: "bottom", columns: 3 } },
     tooltip: [{ field: "region", title: "Region" }, { field: "period_start", type: "temporal", title: "Month", format: "%b %Y" }, { field: "calls_core", title: "Port calls (core ports)", format: "," }, { field: "calls_yoy_pct", title: "Year on year", format: "+.1%" }] } }), []);
-  const vesSpec = useMemo(() => ({ mark: { type: "bar" }, encoding: { x: { field: "period_start", type: "temporal", timeUnit: "yearmonth", title: null }, y: { field: "calls", type: "quantitative", title: "Port calls per month (core ports)", stack: "zero" },
+  const vesSpec = useMemo(() => ({ mark: { type: "bar" }, encoding: { x: { field: "period_start", type: "temporal", timeUnit: "yearmonth", title: null, scale: { padding: 8 } }, y: { field: "calls", type: "quantitative", title: "Port calls per month (core ports)", stack: "zero" },
     color: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: { title: null, orient: "bottom", columns: 3 } },
     tooltip: [{ field: "type", title: "Vessel type" }, { field: "period_start", type: "temporal", title: "Month", format: "%b %Y" }, { field: "calls", title: "Port calls", format: "," }] } }), []);
-  const ctySpec = useMemo(() => ({ padding: { left: 150, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.teal, cornerRadiusEnd: 3 }, encoding: { y: { field: "country", type: "nominal", sort: "-x", title: null }, x: { field: "tonnes_m", type: "quantitative", title: "Estimated tonnes (millions)" },
-    tooltip: [{ field: "country", title: "Country" }, { field: "tonnes_m", title: "Est. tonnes (millions)", format: ",.0f" }, { field: "calls", title: "Port calls", format: "," }] } }), []);
+  const ctyMax = useMemo(() => Math.max(1, ...ctyData.map((r) => r.tonnes_m)), [ctyData]);
+  const ctySpec = useMemo(() => rankSpec({ cat: "country", val: "tonnes_m", max: ctyMax, valTitle: "Estimated tonnes (millions)", left: 150 }), [ctyMax]);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "calls", sizeTitle: "Port calls, last 12 months", colorField: "region", colorTitle: "Region", colorScale: { type: "nominal", scale: { domain: Object.keys(REGION_COLORS), range: Object.values(REGION_COLORS), interpolate: undefined } }, sizeRange: [6, 520],
     tooltip: [{ field: "port_name", title: "Port" }, { field: "country", title: "Country" }, { field: "calls", title: "Port calls (last 12 months)", format: "," }] }), []);
 
@@ -65,7 +65,7 @@ function Body({ meta }) {
       <Card title="Port calls by vessel type (last 48 months)" note="Stacked bars show the number of port calls each month (not shares). Core ports in the selected region." q={qVes} h={280}><Chart spec={vesSpec} data={vesData} height={280} tip={tipVes} /></Card>
     </div>
     <div className="grid g2">
-      <Card title="Top 15 countries by estimated trade tonnes" note="Estimated imports plus exports over the last 12 complete months; all reporting ports (not only core), selected region." q={qCty} h={360}><Chart spec={ctySpec} data={ctyData} height={360} tip={tipCty} /></Card>
+      <Card title="Top 15 countries by estimated trade tonnes" note="Estimated imports plus exports over the last 12 complete months; all reporting ports (not only core), selected region." q={qCty} h={360}><Chart spec={ctySpec} data={ctyData} height={Math.max(260, 40 + 22 * ctyData.length)} tip={tipCty} /></Card>
       <Card title="Busiest ports (top 1,500, last 12 months)" note="Bubble size = port calls; colour = region. Port calls count ships arriving, not congestion." q={qMap} h={360}><Chart spec={mapSpec} data={qMap.rows || []} aspect={0.52} tip={tipPort} /></Card>
     </div>
   </>);

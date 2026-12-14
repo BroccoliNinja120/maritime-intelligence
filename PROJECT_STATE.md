@@ -43,3 +43,6 @@ Live is v7. Local v8 candidate (UI/map fixes, Q47/Q48; 51/51) committed, NOT pub
 
 ## Update (2026-12-14, v8 live)
 v8 live (main@7202a6a), tags rollback-live-v6/v7. 53/53 hosted benchmarks, connector parity, country ranking confirmed. Encoding check: no defect. Acceptance NOT complete: waiting for admin manual checks (four dashboards, filters, non-admin).
+
+## Update (2026-12-14, v9 candidate)
+Live = v8 (tag rollback-live-v8). v9 candidate (UI refinement, coordinated pass) committed locally, NOT published; awaiting admin approval. Root cause of chart clipping found (Vega pad autosize) and fixed with autosize fit. 53/53 benchmarks, 35/35 formatter checks, overflow audit clean. Acceptance NOT complete (hosted v9, non-admin, real devices pending).

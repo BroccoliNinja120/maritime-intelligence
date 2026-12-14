@@ -37,11 +37,14 @@ function PortBody({ meta, country, setCountry, setPid, qCty, ports, X, cur, last
   const lastRow = mon[mon.length - 1];
   const has2019 = lastRow && lastRow.base_2019 > 0;
   const tons = useMemo(() => mon.flatMap((r) => [{ period_start: r.period_start, flow: "Estimated imports", tonnes_m: r.est_import_tonnes / 1e6 }, { period_start: r.period_start, flow: "Estimated exports", tonnes_m: r.est_export_tonnes / 1e6 }]), [mon]);
-  const ves = useMemo(() => { const rows = qVes.rows || []; const tot = rows.reduce((a, r) => a + r.calls_by_type, 0); return rows.map((r) => ({ type: VT_LABEL[r.vessel_type] || r.vessel_type, calls: r.calls_by_type, share: tot ? r.calls_by_type / tot : 0, tonnes: r.est_import_tonnes + r.est_export_tonnes })).sort((a, b) => b.calls - a.calls); }, [qVes.rows]);
+  const ves = useMemo(() => { const rows = qVes.rows || []; const tot = rows.reduce((a, r) => a + r.calls_by_type, 0); return rows.map((r) => ({ type: VT_LABEL[r.vessel_type] || r.vessel_type, calls: r.calls_by_type, share: tot ? r.calls_by_type / tot : 0, tonnes: r.est_import_tonnes + r.est_export_tonnes, lbl: fmtInt(r.calls_by_type) })).sort((a, b) => b.calls - a.calls); }, [qVes.rows]);
   const imp = (qVes.rows || []).reduce((a, r) => a + r.est_import_tonnes, 0), exp = (qVes.rows || []).reduce((a, r) => a + r.est_export_tonnes, 0);
   const wk = useMemo(() => (qWk.rows || []).map((r) => ({ ...r, period_start: fmtDate(r.period_start) })), [qWk.rows]);
-  const peers = useMemo(() => ports.map((p) => ({ ...p, sel: p.portid === X ? "Selected port" : "Other ports in the country" })), [ports, X]);
+  const peers = useMemo(() => { const top = new Set(ports.slice().sort((a, b) => (b.tonnes_now || 0) - (a.tonnes_now || 0)).slice(0, 3).map((p) => p.portid));
+    // large bubbles are drawn first and the selected port last, so smaller or selected markers are never hidden under larger ones
+    return ports.map((p) => ({ ...p, sel: p.portid === X ? "Selected port" : "Other ports in the country", lbl: p.portid === X || top.has(p.portid) ? p.port_name : "" })).sort((a, b) => (a.sel === "Selected port") - (b.sel === "Selected port") || (b.tonnes_now || 0) - (a.tonnes_now || 0)); }, [ports, X]);
   const bbox = useMemo(() => fitBox(ports), [ports]);
+  const outside = useMemo(() => bbox ? ports.filter((p) => ok(p.lon) && ok(p.lat) && (p.lon < bbox[0] - 1.5 || p.lon > bbox[2] + 1.5 || p.lat < bbox[1] - 1.5 || p.lat > bbox[3] + 1.5)).length : 0, [ports, bbox]);
   const late = info && info.first_call_date && fmtDate(info.first_call_date) > "2019-03-31";
   const dom = ves[0];
 
@@ -50,10 +53,9 @@ function PortBody({ meta, country, setCountry, setPid, qCty, ports, X, cur, last
     { mark: { type: "line", color: C.teal, strokeWidth: 2 }, encoding: { x: { field: "period_start", type: "temporal", title: null }, y: { field: "calls", type: "quantitative", title: "Port calls per month", scale: { zero: false } } } }] }), []);
   const tonSpec = useMemo(() => ({ mark: { type: "line", strokeWidth: 2 }, encoding: { x: { field: "period_start", type: "temporal", title: null }, y: { field: "tonnes_m", type: "quantitative", title: "Estimated tonnes (millions)" },
     color: { field: "flow", type: "nominal", scale: { domain: ["Estimated imports", "Estimated exports"], range: [C.blue, C.amber] }, legend: { title: null, orient: "bottom" } } } }), []);
-  const vesSpec = useMemo(() => ({ padding: { left: 92, right: 14, top: 8, bottom: 40 }, mark: { type: "bar", cornerRadiusEnd: 3 }, encoding: { y: { field: "type", type: "nominal", sort: "-x", title: null }, x: { field: "calls", type: "quantitative", title: "Port calls" },
-    color: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: null } } }), []);
-  const wkSpec = useMemo(() => ({ mark: { type: "area", line: { color: C.teal }, color: "rgba(63,208,201,0.25)" }, encoding: { x: { field: "period_start", type: "temporal", title: null }, y: { field: "calls", type: "quantitative", title: "Port calls per week", scale: { zero: false } } } }), []);
-  const mapSpec = useMemo(() => worldSpec({ bbox, sizeField: "tonnes_now", sizeTitle: "Est. trade tonnes, last 12 months", colorField: "sel", colorTitle: "Port",
+  const vesSpec = useMemo(() => rankSpec({ cat: "type", val: "calls", max: Math.max(1, ...ves.map((r) => r.calls)), valTitle: "Port calls", left: 92, barColor: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: null } }), [ves]);
+  const wkSpec = useMemo(() => ({ mark: { type: "area", line: { color: C.teal }, color: "rgba(63,208,201,0.25)" }, encoding: { x: { field: "period_start", type: "temporal", title: null, scale: { padding: 6 }, axis: { format: "%d %b %y", tickCount: 5 } }, y: { field: "calls", type: "quantitative", title: "Port calls per week", scale: { zero: false } } } }), []);
+  const mapSpec = useMemo(() => worldSpec({ bbox, labelField: "lbl", sizeField: "tonnes_now", sizeTitle: "Est. trade tonnes, last 12 months", colorField: "sel", colorTitle: "Port",
     colorScale: { type: "nominal", scale: { domain: ["Selected port", "Other ports in the country"], range: [C.amber, C.teal] } }, sizeRange: [30, 900], tooltip: [] }), [bbox]);
 
   const sel = cur || {};
@@ -81,9 +83,9 @@ function PortBody({ meta, country, setCountry, setPid, qCty, ports, X, cur, last
       <Card title="Last 26 weeks" note="Weekly port calls (complete weeks)." q={qWk} h={200}><Chart spec={wkSpec} data={wk} height={200} tip={tipWk} hover={HOVER_WK} /></Card>
       <Card title="Peers in the country" note="Last 12 months vs the 12 before. Click a row to select." q={{ loading: qCty.loading, error: null }} h={200}>
         <div className="scroll" style={{ maxHeight: 250 }}><table><thead><tr><th>Port</th><th>Calls</th><th>YoY</th><th>Est. tonnes</th></tr></thead>
-          <tbody>{ports.slice(0, 30).map((p) => { const y = yoyOf(p.calls_now, p.calls_prev); return <tr key={p.portid} onClick={() => setPid(p.portid)} style={{ cursor: "pointer", background: p.portid === X ? "#0f3555" : "transparent" }}><td>{p.port_name}</td><td>{fmtInt(p.calls_now)}</td><td className={tone(y)}>{fmtPct(y)}</td><td>{fmtBig(p.tonnes_now)}</td></tr>; })}</tbody></table></div></Card>
+          <tbody>{ports.slice(0, 30).map((p) => { const y = yoyOf(p.calls_now, p.calls_prev); return <tr key={p.portid} onClick={() => setPid(p.portid)} style={{ cursor: "pointer", background: p.portid === X ? "#0f3555" : "transparent" }}><td>{p.port_name}</td><td>{fmtInt(p.calls_now)}</td><td className={tone(y)}>{fmtPct(y)}</td><td title={fmtInt(p.tonnes_now) + " t (estimated)"}>{fmtCompact(p.tonnes_now)}</td></tr>; })}</tbody></table></div></Card>
     </div>
-    <Card title={`Ports in ${country}`} note="Bubble size = estimated trade tonnes in the last 12 months; amber = selected port. The coastline is coarse (110 m outline), so ports can sit slightly off the shore." q={qPortsStub(ports)} h={360}><Chart spec={mapSpec} data={peers} aspect={0.5} maxH={400} tip={tipPeer} /></Card>
+    <Card title={`Ports in ${country}`} note={`Bubble size = estimated trade tonnes in the last 12 months; amber = selected port; labels show the selected port and the three largest. Coastline: Natural Earth 50 m outline, so a few ports may sit slightly off the shore.${outside ? ` ${outside} port${outside > 1 ? "s" : ""} lie outside this frame (distant territories or outliers) and are listed in the table.` : ""}`} q={qPortsStub(ports)} h={360}><Chart spec={mapSpec} data={peers} aspect={0.5} maxH={400} tip={tipPeer} /></Card>
   </>);
 }
 const qPortsStub = (ports) => ({ loading: !ports.length, error: null });

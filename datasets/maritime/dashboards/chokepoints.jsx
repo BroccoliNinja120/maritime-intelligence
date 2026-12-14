@@ -19,7 +19,12 @@ const CSS = `
 .mi label{font-size:12px;color:${C.muted};display:flex;align-items:center;gap:6px}
 .mi select{background:#0a2a45;color:${C.text};border:1px solid ${C.border};border-radius:8px;padding:6px 8px;font-size:13px}
 .mi .grid{display:grid;gap:12px;margin-bottom:12px}
-.mi .kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.mi .grid.top{align-items:start}
+.mi .kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:stretch}
+.mi .kpi{min-height:112px}
+.mi .cols{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:start}
+@media (min-width:1100px){.mi .cols.side{grid-template-columns:minmax(0,1fr) 300px}}
+.mi .mv{font-size:12px;width:100%}.mi .mv td,.mi .mv th{padding:3px 4px}.mi .diag{font:10px/1.3 ui-monospace,monospace;color:#7aa;margin:2px 0 0}
 .mi .g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
 .mi .g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .mi .card{background:${C.card};border:1px solid ${C.border};border-radius:12px;padding:12px 14px;min-width:0}
@@ -42,12 +47,16 @@ const CSS = `
 .mi footer{margin-top:16px;color:${C.muted};font-size:12px;line-height:1.5}
 .mi .claude{border:1px dashed ${C.border};border-radius:10px;padding:8px 10px;margin-top:10px}
 .mi code{background:#0a2a45;padding:1px 5px;border-radius:4px;font-size:11px}
-@media (max-width:560px){.mi{padding:12px 10px}.mi h1{font-size:19px}.mi .kpi .val{font-size:22px}}
+@media (max-width:560px){.mi .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mi .kpi{min-height:104px}.mi{padding:12px 10px}.mi h1{font-size:19px}.mi .kpi .val{font-size:22px}}
 `;
 const ok = (x) => typeof x === "number" && Number.isFinite(x);
 const fmtInt = (n) => ok(n) ? Math.round(n).toLocaleString("en-US") : "n/a";
-const fmtBig = (n) => { if (!ok(n)) return "n/a"; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(2) + " bn" : a >= 1e6 ? (n / 1e6).toFixed(1) + " m" : fmtInt(n); };
-const fmtPct = (x) => ok(x) ? (x >= 0 ? "+" : "\u2212") + Math.abs(x * 100).toFixed(1) + "%" : "n/a";
+const fmtBig = (n) => { if (!ok(n)) return "n/a"; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(2) + " bn" : a >= 1e6 ? (n / 1e6).toFixed(1) + " m" : a >= 1e4 ? (n / 1e3).toFixed(1) + " k" : fmtInt(n); };
+// signed percent; a value that rounds to zero shows as 0.0% (never "-0.0%"); missing/non-finite is n/a, never 0
+const fmtPct = (x) => { if (!ok(x)) return "n/a"; const r = Math.round(x * 1000) / 10; return r === 0 ? "0.0%" : (r > 0 ? "+" : "\u2212") + Math.abs(r).toFixed(1) + "%"; };
+// compact number with a consistent convention: 342.6M, 1.2M, 265.8K, 412 (billions as B)
+const fmtCompact = (n) => { if (!ok(n)) return "n/a"; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(2) + "B" : a >= 1e6 ? (n / 1e6).toFixed(1) + "M" : a >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(Math.round(n)); };
+const fmtPct0 = (x) => { if (!ok(x)) return "n/a"; const r = Math.round(x * 100); return r === 0 ? "0%" : (r > 0 ? "+" : "\u2212") + Math.abs(r) + "%"; };
 const fmtNum = (x, d = 1) => ok(x) ? x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "n/a";
 const fmtDate = (d) => d ? String(d).slice(0, 10) : "n/a";
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -87,7 +96,7 @@ const mkType = (m) => (typeof m === "string" ? m : m && m.type);
 function decorate(node, hover) {
   const n = { ...node };
   if (n.layer) n.layer = n.layer.map((l) => decorate(l)).concat(hover ? [{ mark: { type: "point", opacity: 0, size: 220 }, encoding: { x: hover.x, y: hover.y, description: { field: "_tip", type: "nominal" } } }] : []);
-  else if (["bar", "rect", "circle", "point", "text"].includes(mkType(n.mark)) && n.encoding && !n.encoding.description) n.encoding = { ...n.encoding, description: { field: "_tip", type: "nominal" } };
+  else if (["bar", "rect", "circle", "point", "text"].includes(mkType(n.mark)) && !(n.encoding && n.encoding.description)) n.encoding = { ...(n.encoding || {}), description: { field: "_tip", type: "nominal" } };
   else if (hover && n.mark) return { layer: [n, { mark: { type: "point", opacity: 0, size: 220 }, encoding: { x: hover.x, y: hover.y, description: { field: "_tip", type: "nominal" } } }] };
   return n;
 }
@@ -97,46 +106,73 @@ function fitBox(pts) {
   if (!xs.length) return null; const t = xs.length >= 15 ? Math.floor(xs.length * 0.03) : 0;
   return [xs[t], ys[t], xs[xs.length - 1 - t], ys[ys.length - 1 - t]];
 }
+const DiagCtx = React.createContext(false);
 function Chart({ spec, data, height = 260, aspect, tip, hover, maxH = 440 }) {
-  const ref = useRef(null); const [w, setW] = useState(320); const [tp, setTp] = useState(null);
+  const ref = useRef(null); const [w, setW] = useState(320); const [tp, setTp] = useState(null); const [dg, setDg] = useState("");
+  const diag = React.useContext(DiagCtx);
   useEffect(() => { const el = ref.current; if (!el) return; setW(Math.max(220, el.clientWidth));
-    if (typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver((e) => setW(Math.max(220, Math.floor(e[0].contentRect.width)))); ro.observe(el); return () => ro.disconnect(); }, []);
+    if (typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver((e) => { setW(Math.max(220, Math.floor(e[0].contentRect.width))); }); ro.observe(el); return () => ro.disconnect(); }, []);
   const isMap = !!(spec.projection && spec.projection.auto);
   const narrow = w < 430;
-  // exact layout: plot width = container width minus padding, so nothing overflows the card
-  const pad = useMemo(() => { const d = isMap ? { left: 6, right: 8, top: 2, bottom: w < 760 ? 30 : 18 } : { left: 46, right: 18, top: 8, bottom: narrow ? 64 : 40 };
-    const o = { ...d, ...(spec.padding || {}) }; if (narrow && !isMap && o.left > 112) o.left = 112; if (!isMap) o.right = Math.max(o.right, 30); return o; }, [spec, isMap, narrow, w < 760]);
-  const W = Math.max(120, w - pad.left - pad.right - 2);
+  // Layout: plot width = measured container width minus padding. A safety loop below measures the rendered SVG against BOTH its
+  // container and the visible viewport and shrinks the plot if anything would be cut off, whatever the host page does.
+  // Non-map charts use Vega autosize "fit": the SVG is exactly the container width and height and Vega fits axes and legends inside it,
+  // so nothing can overflow (the earlier "pad" mode added axis-label width OUTSIDE the padding and its size varied between loads).
+  // Maps keep explicit padding and a computed projection.
+  const hasLegend = useMemo(() => JSON.stringify(spec).indexOf('"legend":{') >= 0 || /"color":\{[^}]*"field"/.test(JSON.stringify(spec)) && JSON.stringify(spec).indexOf('"legend":null') < 0, [spec]);
+  const pad = useMemo(() => isMap ? { left: 6, right: 8, top: 2, bottom: w < 600 ? 30 : 18, ...(spec.padding || {}) } : { left: Math.max(40, spec.padLeft || 0), right: Math.max(22, (spec.padding && spec.padding.right) || 0), top: (spec.padding && spec.padding.top) || 8, bottom: 4 }, [spec, isMap, w < 600]);
+  const W = isMap ? Math.max(120, w - pad.left - pad.right - 4) : Math.max(120, w - 2 - pad.left - pad.right);   // plot width (maps) or inner width estimate (others)
   const H = aspect ? Math.min(maxH, Math.max(200, Math.round(W * aspect))) : height;
+  const legendExtra = hasLegend ? (narrow ? 96 : 34) : 0;
+  const totalH = isMap ? H : H + 46 + legendExtra;
   const clean = (r) => { const o = {}; for (const k in r) o[k] = typeof r[k] === "number" && !Number.isFinite(r[k]) ? null : r[k]; return o; };
   const rows = useMemo(() => (data ? data.map((r) => (tip ? { ...clean(r), _tip: tip(clean(r)) } : clean(r))) : data), [data, tip]);
-  const spec1 = useMemo(() => (narrow && spec.layer ? { ...spec, layer: spec.layer.filter((l) => mkType(l.mark) !== "text") } : spec), [spec, narrow]);
-  const base = useMemo(() => (tip ? decorate(spec1, hover) : spec1), [spec1, tip, hover]);
+  const spec1 = useMemo(() => (narrow && spec.layer ? { ...spec, layer: spec.layer.filter((l) => l.name !== "cellText") } : spec), [spec, narrow]);
+  const specL = useMemo(() => { if (isMap) return spec1; const cols = w < 430 ? 1 : w < 640 ? 2 : 0; if (!cols) return spec1;
+    const walk = (n) => { if (Array.isArray(n)) return n.map(walk); if (n && typeof n === "object") { const o = {}; for (const k in n) o[k] = k === "legend" && n[k] && typeof n[k] === "object" ? { ...n[k], columns: Math.min(cols, n[k].columns || cols) } : walk(n[k]); return o; } return n; };
+    return walk(spec1); }, [spec1, isMap, w < 430, w < 640]);
+  const base = useMemo(() => (tip ? decorate(specL, hover) : specL), [specL, tip, hover]);
   const my = (d) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-80, Math.min(80, d)) * Math.PI / 360)));
-  const projFor = () => { const bb = spec.projection.bbox; if (!bb) return { type: "equalEarth", scale: Math.min(W / 5.45, H / 2.75), translate: [W / 2, H / 2] };
+  const projFor = () => { const bb = spec.projection.bbox; const world = { type: "equalEarth", scale: Math.min(W / 5.45, H / 2.75), translate: [W / 2, H / 2] };
+    if (!bb || bb[2] - bb[0] > 140) return world;
     // regional view: at least 14 x 8 degrees so small countries show their neighbourhood, with a little margin
-    const cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, sx = Math.max(bb[2] - bb[0] + 3, 14), sy = Math.max(bb[3] - bb[1] + 3, 8);
+    const cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, sx = Math.max((bb[2] - bb[0]) * 1.25 + 1.5, 7), sy = Math.max((bb[3] - bb[1]) * 1.25 + 1, 4);
     const xr = sx * Math.PI / 180, yr = Math.abs(my(cy + sy / 2) - my(cy - sy / 2));
-    return { type: "mercator", scale: Math.min(2200, Math.min(W / xr, H / yr)), center: [cx, cy], translate: [W / 2, H / 2] }; };
+    return { type: "mercator", scale: Math.min(7000, Math.min(W / xr, H / yr)), center: [cx, cy], translate: [W / 2, H / 2] }; };
   const sp = isMap ? { ...base, projection: projFor() } : base;
-  const full = useMemo(() => ({ background: "transparent", autosize: { type: "pad", contains: "padding" }, ...sp, padding: pad, width: W, height: H,
+  const tcount = Math.min(8, Math.max(2, Math.floor(W / 95)));
+  const full = useMemo(() => ({ background: "transparent", autosize: isMap ? { type: "pad", contains: "padding" } : { type: "fit", contains: "padding" }, ...sp, padding: pad, width: isMap ? W : w - 2, height: isMap ? H : totalH,
     config: { view: { stroke: null }, axisX: { labelFlush: true, labelOverlap: true, labelFlushOffset: 2 }, axisQuantitative: { tickCount: Math.min(6, Math.max(2, Math.floor(W / 80))) },
+      axisTemporal: { format: "%b %Y", tickCount: tcount },
       axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 12, titleFontSize: 12, titlePadding: 8 },
-      axisY: { labelLimit: pad.left > 60 ? pad.left - 12 : 200 },
-      legend: { labelColor: C.muted, titleColor: C.muted, labelFontSize: 12, titleFontSize: 12, labelLimit: 170, ...(narrow ? { columns: 1 } : {}), ...(isMap && w < 760 ? { layout: { bottom: { anchor: "start", direction: "vertical", center: false, margin: 6 } } } : {}) }, title: { color: C.text } } }), [sp, W, H, narrow, pad]);
+      axisY: { labelLimit: narrow ? 110 : 190 },
+      legend: { labelColor: C.muted, titleColor: C.muted, labelFontSize: 12, titleFontSize: 12, labelLimit: 170, titleLimit: 320, ...(narrow ? { columns: 1 } : {}), ...(isMap && w < 600 ? { layout: { bottom: { anchor: "start", direction: "vertical", center: false, margin: 6 } } } : {}) }, title: { color: C.text } } }), [sp, W, w, H, totalH, isMap, narrow, pad, tcount]);
+  useEffect(() => { const el = ref.current; if (el) el.__spec = { autosize: full.autosize, width: full.width, height: full.height, padding: full.padding, w, W, H, totalH }; });
+  const measure = () => { const el = ref.current; if (!el || !diag) return; const svg = el.querySelector("svg"); if (!svg) return; const sr = svg.getBoundingClientRect(), cr = el.getBoundingClientRect(); setDg(`container ${Math.round(cr.width)} | svg ${Math.round(sr.width)} | overflow ${Math.round(sr.right - cr.right)}`); };
+  useEffect(() => { if (!diag) return; const t = setTimeout(measure, 400); return () => clearTimeout(t); }, [full, rows, diag]);
   const onMove = (e) => { const t = e.target && e.target.closest ? e.target.closest("[aria-label]") : null; const txt = t && t.getAttribute("aria-label");
     if (!txt || txt.indexOf("\n") < 0 && txt.length < 3) { if (tp) setTp(null); return; }
-    const box = ref.current.getBoundingClientRect(); setTp({ x: Math.min(e.clientX - box.left + 12, Math.max(0, box.width - 230)), y: e.clientY - box.top + 14, txt }); };
-  return <div ref={ref} style={{ width: "100%", overflow: "hidden", position: "relative" }} onMouseMove={tip ? onMove : undefined} onMouseLeave={() => setTp(null)}>
+    const box = ref.current.getBoundingClientRect(); const bw = 230; const x = Math.max(0, Math.min(e.clientX - box.left + 12, box.width - bw)); const below = e.clientY - box.top + 14; setTp({ x, y: below, txt }); };
+  return <div data-mi-chart="1" ref={ref} style={{ width: "100%", overflow: "hidden", position: "relative" }} onMouseMove={tip ? onMove : undefined} onMouseLeave={() => setTp(null)}>
     <VegaChart spec={full} data={rows} />
+    {diag ? <div className="diag">{dg}</div> : null}
     {tp ? <div role="tooltip" style={{ position: "absolute", left: tp.x, top: tp.y, background: "#04101c", border: `1px solid ${C.teal}`, borderRadius: 8, padding: "6px 9px", fontSize: 12, lineHeight: 1.4, whiteSpace: "pre-line", pointerEvents: "none", zIndex: 5, maxWidth: 230, boxShadow: "0 4px 14px rgba(0,0,0,.5)" }}>{tp.txt}</div> : null}
   </div>;
+}
+// Horizontal ranking chart with end-of-bar value labels. Rows need a string field `lbl`. Labels sit outside short bars and inside the
+// longest ones (dark text), so they never run off the plot. The axis domain gets headroom above the maximum.
+function rankSpec({ cat, val, max, valTitle, left = 150, color = C.teal, barColor }) {
+  const xs = { field: val, type: "quantitative", title: valTitle, scale: { domain: [0, (max || 1) * 1.06], nice: true } };
+  return { padding: { right: 34, top: 6 }, encoding: { y: { field: cat, type: "nominal", sort: "-x", title: null }, x: xs }, layer: [
+    { mark: { type: "bar", cornerRadiusEnd: 3, ...(barColor ? {} : { color }) }, encoding: barColor ? { color: barColor } : {} },
+    { transform: [{ filter: `datum.${val} <= ${(max || 1) * 0.78}` }], mark: { type: "text", align: "left", dx: 4, fontSize: 11, color: C.text }, encoding: { text: { field: "lbl", type: "nominal" } } },
+    { transform: [{ filter: `datum.${val} > ${(max || 1) * 0.78}` }], mark: { type: "text", align: "right", dx: -4, fontSize: 11, fontWeight: 600, color: "#04101c" }, encoding: { text: { field: "lbl", type: "nominal" } } }] };
 }
 function Select({ label, value, options, onChange }) {
   return (<label>{label}<select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{options.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>);
 }
 // world map: coastline + bubbles; size legend always shown
-function worldSpec({ colorColumns = 3, bbox, sizeField, sizeTitle, colorField, colorTitle, colorScale, tooltip, sizeRange = [10, 700], nameField }) {
+function worldSpec({ colorColumns = 3, bbox, labelField, sizeField, sizeTitle, colorField, colorTitle, colorScale, tooltip, sizeRange = [10, 700], nameField }) {
   const enc = { longitude: { field: "lon", type: "quantitative" }, latitude: { field: "lat", type: "quantitative" },
     size: { field: sizeField, type: "quantitative", scale: { range: sizeRange, zero: true }, legend: { title: sizeTitle, symbolFillColor: "transparent", symbolStrokeColor: C.muted, orient: "bottom", direction: "horizontal", offset: 4, titleLimit: 320, columns: 4, tickCount: 4, labelExpr: "datum.value == 0 ? '0' : format(datum.value, '~s')" } },
     tooltip };
@@ -144,10 +180,16 @@ function worldSpec({ colorColumns = 3, bbox, sizeField, sizeTitle, colorField, c
   return { projection: { auto: true, bbox },
     layer: [{ data: { sphere: true }, mark: { type: "geoshape", fill: C.sea, stroke: C.border } },
       { data: { values: LAND, format: { type: "topojson", feature: "land" } }, mark: { type: "geoshape", fill: C.land, stroke: "#2a6ba3", strokeWidth: 0.4 } },
-      { mark: { type: "circle", opacity: 0.8, stroke: "#06121f", strokeWidth: 0.5, clip: !!bbox }, encoding: enc }] };
+      { mark: { type: "circle", opacity: 0.8, stroke: "#06121f", strokeWidth: 0.5, clip: !!bbox }, encoding: enc },
+      ...(labelField ? [{ name: "cellText", transform: [{ filter: `datum.${labelField} != null && datum.${labelField} != ''` }], mark: { type: "text", align: "left", dx: 8, dy: -6, fontSize: 11, fontWeight: 600, color: C.text, clip: !!bbox }, encoding: { longitude: { field: "lon", type: "quantitative" }, latitude: { field: "lat", type: "quantitative" }, text: { field: labelField, type: "nominal" } } }] : [])] };
 }
 function Shell({ title, subtitle, meta, children, defs, prompts, source }) {
-  return (<div className="mi"><style>{CSS}</style>
+  const [diag] = useUrlState("diag", "");
+  useEffect(() => { window.__miAudit = () => { const out = []; document.querySelectorAll("[data-mi-chart]").forEach((el, i) => { const svg = el.querySelector("svg"); if (!svg) return; const cr = el.getBoundingClientRect(), sr = svg.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+      const clipped = [...svg.querySelectorAll("text")].filter((t) => { const r = t.getBoundingClientRect(); return r.width > 0 && (r.right > Math.min(cr.right, vw) + 1 || r.left < cr.left - 1); }).map((t) => t.textContent);
+      out.push({ i, title: (el.closest(".card") || {}).querySelector ? (el.closest(".card").querySelector("h3") || {}).textContent : "", container: Math.round(cr.width), svg: Math.round(sr.width), overflow: Math.round(sr.right - Math.min(cr.right, vw)), clipped }); });
+    return { pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth, badText: /Infinity|NaN|undefined|null/.test(document.body.innerText), errors: document.querySelectorAll(".err").length, charts: out }; }; }, []);
+  return (<DiagCtx.Provider value={!!diag}><div className="mi"><style>{CSS}</style>
     <h1>{title}</h1><p className="sub">{subtitle}</p>
     <p className="navhint" aria-label="Dashboards">{DASH.map((d, i) => <span key={d}>{i ? " \u00b7 " : ""}{d === title ? <b>{d}</b> : d}</span>)} <span style={{ opacity: .75 }}>(switch with the menu at the top left)</span></p>
     <div className="bar">{meta ? <>
@@ -159,7 +201,7 @@ function Shell({ title, subtitle, meta, children, defs, prompts, source }) {
     <details><summary>Definitions and how to read this page</summary><div>{defs}</div></details>
     <div className="claude"><b style={{ color: C.text }}>Explore in Claude.</b> Connect <code>https://maritime-intelligence.duckdns.org/mcp</code> as a custom connector, then ask about {source}. Try: {prompts.map((p, i) => <span key={i}>{i ? " • " : ""}“{p}”</span>)}</div>
     <footer>Source: International Monetary Fund, PortWatch (portwatch.imf.org). Trade tonnes and transit capacity are <b>modelled estimates</b> from ship-tracking data, not customs statistics. Port calls and transits are counts of ships; a change is described here, not explained.</footer>
-  </div>);
+  </div></DiagCtx.Provider>);
 }
 function useMeta() { const q = useQ("run: data_meta -> { select: port_data_end, last_complete_month, last_complete_week, chokepoint_data_end, extracted_utc, events_last_from }"); return { q, meta: q.rows && q.rows[0] }; }
 // ===== end shared layer =====
@@ -201,14 +243,13 @@ function Body({ meta }) {
   const daySpec = useMemo(() => ({ layer: [
     { mark: { type: "line", color: "#4f7aa0", strokeWidth: 1 }, encoding: { x: { field: "date", type: "temporal", title: null }, y: { field: "transits", type: "quantitative", title: "Transits per day", scale: { zero: false } },
       tooltip: [{ field: "date", type: "temporal", title: "Day", format: "%d %b %Y" }, { field: "transits", title: "Transits", format: "," }, { field: "avg7", title: "7-day average", format: ",.1f" }] } },
-    { mark: { type: "line", color: C.teal, strokeWidth: 2.2 }, encoding: { x: { field: "date", type: "temporal" }, y: { field: "avg7", type: "quantitative" } } },
-    { transform: [{ filter: "datum.flag != null" }], mark: { type: "point", shape: "diamond", size: 80, filled: true, stroke: "#06121f" }, encoding: { x: { field: "date", type: "temporal" }, y: { field: "transits", type: "quantitative" },
-      color: { field: "flag", type: "nominal", scale: { domain: ["low", "high"], range: [C.amber, C.blue] }, legend: { title: "Flagged as statistically unusual", orient: "bottom", labelExpr: "datum.label == 'low' ? 'Unusually low day' : 'Unusually high day'" } },
+    { mark: { type: "line", color: C.teal, strokeWidth: 2.2 }, encoding: { x: { field: "date", type: "temporal" }, y: { field: "avg7", type: "quantitative", title: "Transits per day" } } },
+    { transform: [{ filter: "datum.flag != null" }], mark: { type: "point", shape: "diamond", size: 80, filled: true, stroke: "#06121f" }, encoding: { x: { field: "date", type: "temporal" }, y: { field: "transits", type: "quantitative", title: "Transits per day" },
+      color: { field: "flag", type: "nominal", scale: { domain: ["low", "high"], range: [C.amber, C.blue] }, legend: { title: "Statistically unusual day", titleLimit: 320, orient: "bottom", labelExpr: "datum.label == 'low' ? 'Unusually low day' : 'Unusually high day'" } },
       tooltip: [{ field: "date", type: "temporal", title: "Flagged day", format: "%d %b %Y" }, { field: "transits", title: "Transits", format: "," }, { field: "avg7", title: "7-day average", format: ",.1f" }, { field: "flag", title: "Direction vs previous 28 days" }] } }] }), []);
-  const typeData = useMemo(() => { const r = (qType.rows || [])[0]; if (!r) return []; const t = [["Container", r.transits_container], ["Dry bulk", r.transits_dry_bulk], ["General cargo", r.transits_general_cargo], ["Ro-Ro", r.transits_roro], ["Tanker", r.transits_tanker]]; const s = t.reduce((a, b) => a + (b[1] || 0), 0); return t.map(([type, n]) => ({ type, transits: n, share: s ? n / s : 0 })); }, [qType.rows]);
-  const typeSpec = useMemo(() => ({ padding: { left: 92, right: 14, top: 8, bottom: 40 }, mark: { type: "bar", cornerRadiusEnd: 3 }, encoding: { y: { field: "type", type: "nominal", sort: "-x", title: null },
-    x: { field: "transits", type: "quantitative", title: "Transits" }, color: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: null },
-    tooltip: [{ field: "type", title: "Vessel type" }, { field: "transits", title: "Transits", format: "," }, { field: "share", title: "Share of transits", format: ".1%" }] } }), []);
+  const typeData = useMemo(() => { const r = (qType.rows || [])[0]; if (!r) return []; const t = [["Container", r.transits_container], ["Dry bulk", r.transits_dry_bulk], ["General cargo", r.transits_general_cargo], ["Ro-Ro", r.transits_roro], ["Tanker", r.transits_tanker]]; const s = t.reduce((a, b) => a + (b[1] || 0), 0); return t.map(([type, n]) => ({ type, transits: n, share: s ? n / s : 0, lbl: fmtInt(n) })); }, [qType.rows]);
+  const typeMax = useMemo(() => Math.max(1, ...typeData.map((r) => r.transits)), [typeData]);
+  const typeSpec = useMemo(() => rankSpec({ cat: "type", val: "transits", max: typeMax, valTitle: "Transits", left: 92, barColor: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: null } }), [typeMax]);
   const mapData = useMemo(() => (qMap.rows || []).map((r) => ({ ...r, yoy: r.t_prev ? r.t_now / r.t_prev - 1 : null })), [qMap.rows]);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "t_now", sizeTitle: "Transits in last complete month", colorField: "yoy", colorTitle: "Change vs same month last year",
     colorScale: { type: "quantitative", scale: { domain: [-0.5, 0, 0.5], range: [C.amber, "#9fb3c8", C.teal], clamp: true }, format: "+.0%" }, sizeRange: [40, 1400],
@@ -216,6 +257,7 @@ function Body({ meta }) {
   // heat table
   const heat = useMemo(() => { const months = [...new Set((qHeat.rows || []).map((r) => fmtDate(r.period_start)))].sort().slice(-12); const by = {};
     (qHeat.rows || []).forEach((r) => { (by[r.chokepoint_name] = by[r.chokepoint_name] || {})[fmtDate(r.period_start)] = r.yoy; }); return { months, by }; }, [qHeat.rows]);
+  const busiest = useMemo(() => mapData.filter((r) => r.t_now > 0).slice().sort((a, b) => b.t_now - a.t_now).slice(0, 8), [mapData]);
   const order = (qList.rows || []).map((r) => r.chokepoint_name);
   const cell = (v) => v == null ? { background: "transparent" } : { background: v >= 0 ? `rgba(47,194,186,${Math.min(0.85, 0.15 + Math.abs(v) * 1.6)})` : `rgba(224,137,58,${Math.min(0.85, 0.15 + Math.abs(v) * 1.6)})` };
 
@@ -235,15 +277,20 @@ function Body({ meta }) {
       <Card title={`Monthly transits indexed to 2023, ${cp}`} note="Complete months only. Dashed line = 2023 monthly average. Describes level, not cause." q={qMon} h={300}>
         <Chart spec={monSpec} data={mon} height={300} tip={tipMon} hover={HOVER_MON} /></Card>
     </div>
-    <div className="grid g3">
-      <Card title="Transits by vessel type, last 12 months" note={`Bars show the number of ${cp} transits; hover for each type's share of the total.`} q={qType} h={200}><Chart spec={typeSpec} data={typeData} height={200} tip={tipType} /></Card>
-      <Card title="Year-on-year change by chokepoint (last 12 complete months)" note="Teal = more transits than the same month a year earlier, orange = fewer. Click a row to select it." q={{ loading: qHeat.loading || qList.loading, error: qHeat.error }} h={300} style={{ gridColumn: "span 2" }}>
-        <div style={{ overflowX: "auto" }}><table><thead><tr><th>Chokepoint</th>{heat.months.map((m) => <th key={m}>{fmtMonthShort(m)}</th>)}</tr></thead>
-          <tbody>{order.map((n) => <tr key={n} onClick={() => setCp(n)} style={{ cursor: "pointer", background: n === cp ? "#0f3555" : "transparent" }}><td>{n}</td>{heat.months.map((m) => { const v = (heat.by[n] || {})[m]; return <td key={m} style={cell(v)} title={`${n}, ${m}: ${fmtPct(v)}`}>{v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(Math.round(v * 100)) + "%"}</td>; })}</tr>)}</tbody></table></div>
-        <p className="note" style={{ marginTop: 6 }}>Cells show the % change in monthly transits versus the same month a year earlier (column headings are year-month).</p></Card>
+    <div className="cols side">
+      <Card title="Where the 28 chokepoints are" note="Bubble size = transits in the last complete month; colour = change versus the same month a year earlier (teal more, orange fewer). Click a row in the list to select a chokepoint." q={qMap} h={380}>
+        <Chart spec={mapSpec} data={mapData} aspect={0.5} maxH={500} tip={tipMap} /></Card>
+      <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+        <Card title={`Transits by vessel type, ${cp}`} note="Last 12 months. Bars show the number of transits; hover for each type's share." q={qType} h={200}><Chart spec={typeSpec} data={typeData} height={210} tip={tipType} /></Card>
+        <Card title="Busiest chokepoints" note="Last complete month, with change versus a year earlier. Click to select." q={qMap} h={200}>
+          <table className="mv"><thead><tr><th>Chokepoint</th><th>Transits</th><th>YoY</th></tr></thead>
+            <tbody>{busiest.map((r) => <tr key={r.chokepoint_name} onClick={() => setCp(r.chokepoint_name)} style={{ cursor: "pointer", background: r.chokepoint_name === cp ? "#0f3555" : "transparent" }}><td>{r.chokepoint_name}</td><td title={fmtInt(r.t_now)}>{fmtInt(r.t_now)}</td><td className={r.yoy == null ? "" : r.yoy >= 0 ? "up" : "down"}>{fmtPct(r.yoy)}</td></tr>)}</tbody></table></Card>
+      </div>
     </div>
-    <Card title="Where the 28 chokepoints are" note="Bubble size = transits in the last complete month; colour = change versus the same month a year earlier." q={qMap} h={380}>
-      <Chart spec={mapSpec} data={mapData} aspect={0.52} tip={tipMap} /></Card>
+    <Card title="Year-on-year change by chokepoint (last 12 complete months)" note="Teal = more transits than the same month a year earlier, orange = fewer. Click a row to select it. Cells are rounded to whole percent; hover for one decimal." q={{ loading: qHeat.loading || qList.loading, error: qHeat.error }} h={300}>
+      <div style={{ overflowX: "auto" }}><table><thead><tr><th>Chokepoint</th>{heat.months.map((m) => <th key={m}>{fmtMonthShort(m)}</th>)}</tr></thead>
+        <tbody>{order.map((n) => <tr key={n} onClick={() => setCp(n)} style={{ cursor: "pointer", background: n === cp ? "#0f3555" : "transparent" }}><td>{n}</td>{heat.months.map((m) => { const v = (heat.by[n] || {})[m]; return <td key={m} style={cell(v)} title={`${n}, ${fmtMonthShort(m)}: ${fmtPct(v)}`}>{v == null ? "–" : fmtPct0(v)}</td>; })}</tr>)}</tbody></table></div>
+      <p className="note" style={{ marginTop: 6 }}>Column headings are months (Mon YY).</p></Card>
   </>);
 }
 export default function Dashboard() {

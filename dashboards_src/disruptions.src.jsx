@@ -35,9 +35,11 @@ function Body({ meta }) {
 
   const yearSpec = useMemo(() => ({ padding: { left: 46, right: 26, top: 8, bottom: 70 }, mark: { type: "bar" }, encoding: { x: { field: "event_year", type: "ordinal", title: null, axis: { labelAngle: 0 } }, y: { field: "event_count", type: "quantitative", title: "Confirmed events", stack: "zero" },
     color: { field: "event_type", type: "nominal", scale: { domain: EV_TYPES, range: EV_TYPES.map((t) => EV_COLORS[t]) }, legend: { title: null, orient: "bottom", columns: 3 } } } }), []);
-  const ctySpec = useMemo(() => ({ padding: { left: 165, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.teal, cornerRadiusEnd: 3 }, encoding: { y: { field: "country_label", type: "nominal", sort: "-x", title: null }, x: { field: "event_count", type: "quantitative", title: "Events naming the country", axis: { tickMinStep: 1 } } } }), []);
+  const ctyRows = useMemo(() => (qCty.rows || []).map((r) => ({ ...r, lbl: fmtInt(r.event_count) })), [qCty.rows]);
+  const ctySpec = useMemo(() => rankSpec({ cat: "country_label", val: "event_count", max: Math.max(1, ...ctyRows.map((r) => r.event_count)), valTitle: "Events naming the country", left: 165 }), [ctyRows]);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "size", sizeTitle: "Ports listed (min. 1)", colorField: "event_type", colorTitle: "Event type", colorScale: { type: "nominal", scale: { domain: EV_TYPES, range: EV_TYPES.map((t) => EV_COLORS[t]) } }, sizeRange: [30, 600], tooltip: [] }), []);
-  const anSpec = useMemo(() => ({ padding: { left: 150, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.amber, cornerRadiusEnd: 3 }, encoding: { y: { field: "chokepoint_name", type: "nominal", sort: "-x", title: null }, x: { field: "anomaly_days", type: "quantitative", title: "Days flagged as statistically unusual", axis: { tickCount: 4 } } } }), []);
+  const anRows = useMemo(() => (qAn.rows || []).map((r) => ({ ...r, lbl: fmtInt(r.anomaly_days) })), [qAn.rows]);
+  const anSpec = useMemo(() => rankSpec({ cat: "chokepoint_name", val: "anomaly_days", max: Math.max(1, ...anRows.map((r) => r.anomaly_days)), valTitle: "Days flagged unusual", left: 150, color: C.amber }), [anRows]);
 
   return (<>
     <div className="bar"><Select label="Event type" value={etype} options={["All types", ...EV_TYPES]} onChange={(v) => { setType(v); setEid(""); }} />
@@ -53,7 +55,7 @@ function Body({ meta }) {
     </div>
     <div className="grid g2">
       <Card title="Confirmed events per year, by type" note="Counts of events published by PortWatch (all years, selected type)." q={qByYear} h={280}><Chart spec={yearSpec} data={byYear} height={280} tip={tipYear} /></Card>
-      <Card title="Countries named in the most events" note="Selected type and year. One event can name several countries and counts under each, so bars add up to more than the number of events." q={qCty} h={280}><Chart spec={ctySpec} data={qCty.rows || []} height={280} tip={tipCty} /></Card>
+      <Card title="Countries named in the most events" note="Selected type and year. One event can name several countries and counts under each, so bars add up to more than the number of events." q={qCty} h={280}><Chart spec={ctySpec} data={ctyRows} height={Math.max(220, 48 + 24 * ctyRows.length)} tip={tipCty} /></Card>
     </div>
     <div className="grid g2">
       <Card title="Where events were centred" note="Bubble size = number of ports PortWatch lists (events with none shown smallest). Colour = event type." q={qEvents} h={320}><Chart spec={mapSpec} data={evMap} aspect={0.52} tip={tipEv} /></Card>
@@ -78,7 +80,7 @@ function Body({ meta }) {
     <section className="card" style={{ marginTop: 12, borderStyle: "dashed", borderColor: C.amber }}>
       <h3 style={{ color: C.amber }}>Statistical anomalies (NOT confirmed events)</h3>
       <p className="note">Days when chokepoint transits were unusual versus the previous 28 days (z-score of 3 or more, a difference of at least 3 transits and at least 20%). Computed by this project, separate from PortWatch's event list and never matched to it. A flag is not a disruption, and a fall in transits or port calls is not evidence of one.{year === "All years" ? "" : ` Showing ${year}.`}</p>
-      {qAn.error ? <div className="err">Could not load: {String(qAn.error.message || qAn.error)}</div> : qAn.loading ? <Skel h={240} /> : <Chart spec={anSpec} data={qAn.rows || []} height={260} tip={tipAn} />}
+      {qAn.error ? <div className="err">Could not load: {String(qAn.error.message || qAn.error)}</div> : qAn.loading ? <Skel h={240} /> : <Chart spec={anSpec} data={anRows} height={Math.max(220, 48 + 24 * anRows.length)} tip={tipAn} />}
     </section>
   </>);
 }

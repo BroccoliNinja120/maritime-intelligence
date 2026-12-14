@@ -86,3 +86,35 @@ Reviewed by the admin in Chrome (desktop). All four dashboards and the internal 
 - Overview regional YoY axis shows month names without year; heatmap cells can read -0%.
 - Chokepoint Monitoring: world map small inside a wide card; vessel-type card stretched next to the tall table; anomaly legend title truncated.
 - Port Intelligence: coastline coarse at country zoom; peer table mixes '342.6 m', '1.2 m', '265,827'.
+
+## v9 candidate (working tree, NOT published) - local results, 2026-12-14
+Status key: **[local]** verified locally in the static preview (Chrome-based browser pane, iframe at the stated widths); **[auto]** automated test; **[hosted-pending]** needs the admin on hosted v9; **[non-admin-pending]**; **[device-pending]** real tablet/phone.
+
+### Root cause of the hosted chart clipping
+- Vega "pad" autosize adds y-axis label width (and wide bottom legends) outside the declared padding, and the amount varied between loads. v8 sized the plot as "container minus padding", which cannot be exact; local pages looked fine because they were not rendered inside the hosted frame at the same widths. Reproduced by the new overflow audit: country chart SVG 628 px in a 489 px container.
+- Fix: non-map charts use autosize "fit" (SVG = container width, axes and legends fitted inside); maps keep "pad". Left padding has a 40 px margin because Vega under-reserved the rotated axis-title width by about 13 px at 1920 px.
+- "China looks like 19.5": the axis ended exactly at 21, so the last tick (20) was dropped. Ranking charts now have 6% headroom and end-of-bar value labels (labels inside the longest bars, outside the rest).
+- Also found by the audit and fixed: heatmap year labels were 23 px outside the card; legends with explicit 3 columns overflowed at 375/390 px; the anomaly axis title overflowed at 375 px; the daily-transit y title was merged/truncated across layers.
+
+### Changes [local]
+- Value labels: country ranking (Overview, Disruptions), anomaly ranking, vessel-type charts (Chokepoints, Ports).
+- Overview: month-year axis labels ("Dec 2023"); heatmap cells use "0%" instead of "-0%"; country chart sized by row count.
+- Chokepoints: map + side column (vessel type, busiest chokepoints) in one row, full-width YoY table below (no stretched card); legend title "Statistically unusual day" fully visible; table cells use the same 0% rule.
+- Ports: Natural Earth 50 m coastline (Ports page only), tighter regional frame, labels for selected + 3 largest ports, draw order (selected port on top), outside-frame count; peer table uses 342.6M / 1.2M / 265.8K with the exact value in the tooltip; last-26-weeks axis "dd Mon yy" with padding.
+- Shared: KPI grid two columns below 560 px, KPI min height, legend columns by width, map legends side by side from 600 px, `window.__miAudit()` overflow checker (page overflow, chart overflow, clipped text, Infinity/NaN/undefined/null text, error cards).
+
+### Results
+- [auto] 53/53 benchmarks pass (local data); model files, dashboard .malloy queries and data unchanged (git diff empty), so numbers are identical to v8. Hosted rerun happens after publish.
+- [auto] tests/format_check.cjs: 35/35 (negative zero, null/NaN/Infinity -> "n/a", compact numbers).
+- [local] Overflow audit, 4 dashboards x widths 1920/1440/1366/1024/768/390/375 (final code: 1920/1440/1100/768/375): no page overflow, no chart overflow, no clipped text, no error cards, no Infinity/NaN/undefined/null. 1366 and 1024 passed on the previous build and share the same layout rules; re-run on the final build at those two widths is recommended before sign-off.
+- [local] Default values after the changes equal the admin-confirmed v8 values: Overview 140,543 / -4.7% / 94 / 1.92 bn; Chokepoints 1,349 (+4.7%) / 48 / 60 / 57.1 m / 1; Ports Rotterdam 29,927 / 342.6 m / 73% / #1 / 82; Disruptions 132 / 280 / 18.3 d / 44 / 14 Aug 2026 / BAVI-26 37 ports, 2.78, -35.6%, -29.9%.
+- [local] Interactions: Overview region filter (Europe: 35,476 / -4.0% / 83 / 294.2 m), tooltip on country bar, Ports peer-row selection (Amsterdam: 7,739 / 55.0 m / 58% / #2 / 81, row highlighted), country switch for United States, France, Japan, Iceland, Malta, Chile without errors.
+- Bundle size (dashboard source, bytes / gzip): Overview 83,749/31,556 -> 90,254/33,696; Chokepoints 84,668/32,195 -> 92,034/34,524; Disruptions 85,138/32,300 -> 91,820/34,505; Ports 85,441/32,387 -> 583,371/182,993 (50 m coastline, +~150 KB gzip on that page only). Publish archive stays far below the 32 MB cap.
+- No new cloud resources, dependencies or runtime network calls (the 50 m outline is embedded; downloaded once at build time from the public world-atlas package).
+- Console: no errors on the final build (older entries in the pane belong to an intermediate build and a missing harness file).
+
+### Known limitations
+- Co-located ports (e.g. Valletta/Marsaxlokk) have overlapping labels on the country map.
+- Tablet (768 px) and phone checks are emulated widths only; real-device testing is NOT done.
+- Hosted rendering of v9, non-admin sign-in and map_check visibility remain untested. Full acceptance is NOT complete.
+- Server performance of v9 not measured (not published); the only server-side change is a larger Ports page (+~150 KB gzip).

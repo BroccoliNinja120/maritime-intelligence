@@ -1,5 +1,13 @@
 # Production acceptance checklist (live site)
 
+## Status key (updated 2026-12-14, v9 candidate)
+- **Verified by admin on hosted v8 (manual):** dashboards load; navigation; filters; tooltips; default KPI values (all four dashboards); world and country maps render; Unicode names; map_check loads (loading=false, ports=1500, error=none); BAVI-26 default event. Do not repeat; only regression-check after v9.
+- **Fixed and verified locally (not hosted):** chart clipping (autosize fit), value labels, month-year axes, 0% formatting, Chokepoint layout, 50 m port-map coastline, compact peer-table numbers.
+- **Automated:** 53/53 benchmarks, 35/35 formatter checks, iframe overflow audit (4 dashboards x 5-7 widths).
+- **Pending hosted v9 verification:** every visual fix above, re-checked by the admin after publishing.
+- **Pending non-admin verification:** second Google account; map_check hidden.
+- **Pending real-device testing:** tablet and real phone. (Local 768/390/375 px emulation is NOT real-device testing.)
+
 Site: https://maritime-intelligence.duckdns.org . Sign in with Google. Check in Chrome at desktop width and again at phone width (browser dev tools, 375 px wide).
 Mark each box; note the dashboard and what you saw for any failure. First load of a dashboard after idle can take up to about 45 s on the small VM; later loads take a few seconds.
 
