@@ -216,6 +216,16 @@ Q = [
   "run: disruption_countries -> { where: country_name = 'Philippines' or country_name = 'Vietnam' or country_name = 'No country listed' group_by: country_name aggregate: events_naming order_by: country_name }",
   "with t as (select eventid, trim(unnest(regexp_split_to_array(coalesce(country,''),'[;,]'))) c from dis), n as (select eventid, case c when 'Viet Nam' then 'Vietnam' when '' then 'No country listed' else c end c from t) "
   "select c, count(distinct eventid) from n where c in ('Philippines','Vietnam','No country listed') group by 1 order by 1"),
+ ("Q47 Disruptions dashboard country ranking (exact dashboard query, all types/years): top 10 = China 21, India 15, Philippines 13 ...",
+  "run: disruption_countries -> { where: true  group_by: country_label is country_name  aggregate: event_count is events_naming  order_by: event_count desc, country_label  limit: 10 }",
+  "with t as (select eventid, trim(unnest(regexp_split_to_array(coalesce(country,''),'[;,]'))) c from dis), "
+  "n as (select eventid, case c when 'Viet Nam' then 'Vietnam' when 'Taiwan' then 'Taiwan Province of China' when 'Hong Kong Special Administrative Region' then 'Hong Kong SAR' when 'Macao Special Administrative Region' then 'Macao SAR' when 'Democratic Republic of Congo' then 'Democratic Republic of the Congo' when '' then 'No country listed' else c end c from t) "
+  "select c, count(distinct eventid) n from n group by 1 order by n desc, c limit 10"),
+ ("Q48 Disruptions dashboard country ranking filtered to tropical cyclones in 2023 (filters applied as the dashboard does)",
+  "run: disruption_countries -> { where: true and event_type = 'Tropical cyclone' and event_year = 2023  group_by: country_label is country_name  aggregate: event_count is events_naming  order_by: event_count desc, country_label  limit: 10 }",
+  "with d as (select eventid, country from dis where eventtype = 'TC' and year(fromdate) = 2023), t as (select eventid, trim(unnest(regexp_split_to_array(coalesce(country,''),'[;,]'))) c from d), "
+  "n as (select eventid, case c when 'Viet Nam' then 'Vietnam' when 'Taiwan' then 'Taiwan Province of China' when 'Hong Kong Special Administrative Region' then 'Hong Kong SAR' when 'Macao Special Administrative Region' then 'Macao SAR' when 'Democratic Republic of Congo' then 'Democratic Republic of the Congo' when '' then 'No country listed' else c end c from t) "
+  "select c, count(distinct eventid) n from n group by 1 order by n desc, c limit 10"),
 ]
 
 def rows(res): return [list(r.values()) for r in res]

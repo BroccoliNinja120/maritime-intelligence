@@ -20,3 +20,33 @@ Rollback points: tag `rollback-live-v6` (c21f7e4), `rollback-live-v2`. Checklist
 
 ## Issue priority scale
 P1 blocks user testing or gives a wrong number; P2 confusing/unprofessional but usable; P3 polish.
+
+## Findings from the admin's manual pass of live v7 (2026-12-14) and follow-up
+Reported by the admin in Chrome: Chokepoint Monitoring, Port Intelligence, Supply Chain Disruptions and `map_check` (loading=false, ports=1500, error=none) render. NOT yet manually tested: Global Maritime Overview, non-admin access, filters and interactive behaviour on the live site.
+
+### Verified by me (local static preview of the built dashboards, benchmarks, connector)
+| # | Finding | Priority | Status |
+|---|---|---|---|
+| V1 | Country ranking data is correct: dashboard query == benchmark == connector (China 21, India 15, Philippines 13). Locally every bar is proportional (China 21 of an axis ending at 22). Could not reproduce a short China bar. | P1 (checked) | Data OK. Regression tests Q47 (all events) and Q48 (cyclones 2023) added. |
+| V2 | Real layout defect that explains it: plot width was computed as card width - 100, so with wide left padding the plot overflowed its card by about 34 px and clipped the right end of axes and last tick on every bar chart. | P1 | Fixed in shared layer: plot width = card width minus padding. Needs re-check on live. |
+| V3 | Vessel-type charts: chokepoint note said 'Share' while bars show absolute transits; port chart title ambiguous. | P2 | Fixed: titles/notes say bars are numbers of transits / port calls; tooltips give the share. Overview stacked chart note says 'not shares'. |
+| V4 | Port Intelligence map showed a large part of the northern hemisphere for small countries (zoom was capped). | P2 | Fixed: regional fit (at least 14 x 8 degrees around the country, outlier ports trimmed); Netherlands now shows the Netherlands, North Sea, southern England. Embedded coastline, no network calls. |
+| V5 | Map heights and whitespace; legends clipped/cut or showing '...4 entries', '0M'. | P2 | Fixed: world maps aspect 0.52 (capped), compact size legend (about 4 entries, 0 / 100M / 200M style), legends stack on narrow screens, titles no longer truncated. |
+| V6 | Anomaly chart axis had 7 ticks; country names truncated. | P3 | Fixed: tick count adapts to plot width; wider label area on desktop (Taiwan Province of China fits). On phones very long names are still shortened with an ellipsis. |
+| V7 | Chokepoint year-on-year table headers wrapped on two lines. | P3 | Fixed (no wrap, horizontal scroll only if the card is too narrow). |
+| V8 | Disruptions event comparison opened on a one-port event (Ende, Indonesia: -100% on 2 calls) which reads as dramatic. | P2 | Fixed: opens on the event with the most ports; fewer than 5 ports adds a small-sample warning. Definitions unchanged. |
+| V9 | Checked at 375 px (phone), about 1024 px and 1366 px (laptop): no sideways scroll, no error boxes, no 'Infinity/NaN/undefined/null' text, all four dashboards. | - | Local only; live to be confirmed. |
+| V10 | Benchmarks: 51/51 pass locally (49 earlier + Q47, Q48). Hosted data unchanged since v7, so hosted run to be repeated after publishing v8. | - | |
+
+### Still requires manual testing on the live site (after v8 is published, with your approval)
+- Global Maritime Overview: all of docs/ACCEPTANCE_CHECKLIST.md section C.
+- Non-admin account: sign-in, four dashboards listed, `map_check` not listed.
+- Filters/selectors on all four (region, chokepoint, country/port, event type/year, event click).
+- China bar on the live Disruptions chart reaches the right end of the plot (axis ends at 22).
+- Phone check on a real phone.
+- Tablet width (768) not checked at all.
+
+### Remaining known issues (P3)
+- Long country names on phones are ellipsised.
+- Overview ports map in a half-width card is small (kept; 1,500 bubbles).
+- Mojibake in a few place names (Reunion, Turkiye) comes from the PortWatch export.

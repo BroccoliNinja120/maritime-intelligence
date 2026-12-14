@@ -33,7 +33,7 @@ const CSS = `
 @keyframes mish{to{background-position:-200% 0}}
 .mi .err{color:#ffb4a8;font-size:13px;padding:8px;border:1px solid #6b2b22;border-radius:8px}
 .mi table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
-.mi th{color:${C.muted};font-weight:500;text-align:right;padding:3px 4px;position:sticky;top:0;background:${C.card}}
+.mi th{white-space:nowrap;color:${C.muted};font-weight:500;text-align:right;padding:3px 4px;position:sticky;top:0;background:${C.card}}
 .mi td{padding:3px 4px;text-align:right;border-top:1px solid ${C.grid}}
 .mi th:first-child,.mi td:first-child{text-align:left;white-space:nowrap}
 .mi .scroll{overflow:auto;max-height:420px}
@@ -91,26 +91,39 @@ function decorate(node, hover) {
   else if (hover && n.mark) return { layer: [n, { mark: { type: "point", opacity: 0, size: 220 }, encoding: { x: hover.x, y: hover.y, description: { field: "_tip", type: "nominal" } } }] };
   return n;
 }
-function Chart({ spec, data, height = 260, aspect, tip, hover }) {
+// Robust fit box for a set of points: trims 3% at each end when there are many points so far-flung outliers (e.g. Hawaii) do not zoom the map out.
+function fitBox(pts) {
+  const xs = pts.map((p) => p.lon).filter(ok).sort((a, b) => a - b), ys = pts.map((p) => p.lat).filter(ok).sort((a, b) => a - b);
+  if (!xs.length) return null; const t = xs.length >= 15 ? Math.floor(xs.length * 0.03) : 0;
+  return [xs[t], ys[t], xs[xs.length - 1 - t], ys[ys.length - 1 - t]];
+}
+function Chart({ spec, data, height = 260, aspect, tip, hover, maxH = 440 }) {
   const ref = useRef(null); const [w, setW] = useState(320); const [tp, setTp] = useState(null);
   useEffect(() => { const el = ref.current; if (!el) return; setW(Math.max(220, el.clientWidth));
     if (typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver((e) => setW(Math.max(220, Math.floor(e[0].contentRect.width)))); ro.observe(el); return () => ro.disconnect(); }, []);
   const isMap = !!(spec.projection && spec.projection.auto);
-  const W = Math.max(160, w - (isMap ? 16 : 100)), H = aspect ? Math.max(180, Math.round(W * aspect)) : height;
+  const narrow = w < 430;
+  // exact layout: plot width = container width minus padding, so nothing overflows the card
+  const pad = useMemo(() => { const d = isMap ? { left: 6, right: 8, top: 2, bottom: w < 760 ? 30 : 18 } : { left: 46, right: 18, top: 8, bottom: narrow ? 64 : 40 };
+    const o = { ...d, ...(spec.padding || {}) }; if (narrow && !isMap && o.left > 112) o.left = 112; if (!isMap) o.right = Math.max(o.right, 30); return o; }, [spec, isMap, narrow, w < 760]);
+  const W = Math.max(120, w - pad.left - pad.right - 2);
+  const H = aspect ? Math.min(maxH, Math.max(200, Math.round(W * aspect))) : height;
   const clean = (r) => { const o = {}; for (const k in r) o[k] = typeof r[k] === "number" && !Number.isFinite(r[k]) ? null : r[k]; return o; };
   const rows = useMemo(() => (data ? data.map((r) => (tip ? { ...clean(r), _tip: tip(clean(r)) } : clean(r))) : data), [data, tip]);
-  const narrow0 = w < 430;
-  const spec1 = useMemo(() => (narrow0 && spec.layer ? { ...spec, layer: spec.layer.filter((l) => mkType(l.mark) !== "text") } : spec), [spec, narrow0]);
+  const spec1 = useMemo(() => (narrow && spec.layer ? { ...spec, layer: spec.layer.filter((l) => mkType(l.mark) !== "text") } : spec), [spec, narrow]);
   const base = useMemo(() => (tip ? decorate(spec1, hover) : spec1), [spec1, tip, hover]);
   const my = (d) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-80, Math.min(80, d)) * Math.PI / 360)));
   const projFor = () => { const bb = spec.projection.bbox; if (!bb) return { type: "equalEarth", scale: Math.min(W / 5.45, H / 2.75), translate: [W / 2, H / 2] };
-    const x0 = bb[0] - 1.5, x1 = bb[2] + 1.5, y0 = bb[1] - 1.5, y1 = bb[3] + 1.5; const xr = (x1 - x0) * Math.PI / 180, yr = Math.abs(my(y1) - my(y0));
-    return { type: "mercator", scale: Math.min(600, 0.85 * Math.min(W / xr, H / yr)), center: [(x0 + x1) / 2, (y0 + y1) / 2], translate: [W / 2, H / 2] }; };
-  const narrow = w < 430;
+    // regional view: at least 14 x 8 degrees so small countries show their neighbourhood, with a little margin
+    const cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, sx = Math.max(bb[2] - bb[0] + 3, 14), sy = Math.max(bb[3] - bb[1] + 3, 8);
+    const xr = sx * Math.PI / 180, yr = Math.abs(my(cy + sy / 2) - my(cy - sy / 2));
+    return { type: "mercator", scale: Math.min(2200, Math.min(W / xr, H / yr)), center: [cx, cy], translate: [W / 2, H / 2] }; };
   const sp = isMap ? { ...base, projection: projFor() } : base;
-  const full = useMemo(() => ({ background: "transparent", autosize: { type: "pad", contains: "padding" }, padding: isMap ? { left: 6, right: 8, top: 4, bottom: narrow ? 70 : 44 } : { left: 46, right: 24, top: 8, bottom: narrow ? 64 : 40 }, ...sp, width: W, height: H,
-    config: { view: { stroke: null }, axisX: { labelFlush: true, labelOverlap: true, labelFlushOffset: 2 }, axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 12, titleFontSize: 12, titlePadding: 8 },
-      legend: { labelColor: C.muted, titleColor: C.muted, labelFontSize: 12, titleFontSize: 12, labelLimit: 170, ...(narrow ? { columns: 1 } : {}) }, title: { color: C.text } } }), [sp, W, H, narrow]);
+  const full = useMemo(() => ({ background: "transparent", autosize: { type: "pad", contains: "padding" }, ...sp, padding: pad, width: W, height: H,
+    config: { view: { stroke: null }, axisX: { labelFlush: true, labelOverlap: true, labelFlushOffset: 2 }, axisQuantitative: { tickCount: Math.min(6, Math.max(2, Math.floor(W / 80))) },
+      axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 12, titleFontSize: 12, titlePadding: 8 },
+      axisY: { labelLimit: pad.left > 60 ? pad.left - 12 : 200 },
+      legend: { labelColor: C.muted, titleColor: C.muted, labelFontSize: 12, titleFontSize: 12, labelLimit: 170, ...(narrow ? { columns: 1 } : {}), ...(isMap && w < 760 ? { layout: { bottom: { anchor: "start", direction: "vertical", center: false, margin: 6 } } } : {}) }, title: { color: C.text } } }), [sp, W, H, narrow, pad]);
   const onMove = (e) => { const t = e.target && e.target.closest ? e.target.closest("[aria-label]") : null; const txt = t && t.getAttribute("aria-label");
     if (!txt || txt.indexOf("\n") < 0 && txt.length < 3) { if (tp) setTp(null); return; }
     const box = ref.current.getBoundingClientRect(); setTp({ x: Math.min(e.clientX - box.left + 12, Math.max(0, box.width - 230)), y: e.clientY - box.top + 14, txt }); };
@@ -123,15 +136,15 @@ function Select({ label, value, options, onChange }) {
   return (<label>{label}<select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{options.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>);
 }
 // world map: coastline + bubbles; size legend always shown
-function worldSpec({ bbox, sizeField, sizeTitle, colorField, colorTitle, colorScale, tooltip, sizeRange = [10, 700], nameField }) {
+function worldSpec({ colorColumns = 3, bbox, sizeField, sizeTitle, colorField, colorTitle, colorScale, tooltip, sizeRange = [10, 700], nameField }) {
   const enc = { longitude: { field: "lon", type: "quantitative" }, latitude: { field: "lat", type: "quantitative" },
-    size: { field: sizeField, type: "quantitative", scale: { range: sizeRange, zero: true }, legend: { title: sizeTitle, symbolFillColor: "transparent", symbolStrokeColor: C.muted, format: ",.0f", orient: "bottom", direction: "horizontal", offset: 4 } },
+    size: { field: sizeField, type: "quantitative", scale: { range: sizeRange, zero: true }, legend: { title: sizeTitle, symbolFillColor: "transparent", symbolStrokeColor: C.muted, orient: "bottom", direction: "horizontal", offset: 4, titleLimit: 320, columns: 4, tickCount: 4, labelExpr: "datum.value == 0 ? '0' : format(datum.value, '~s')" } },
     tooltip };
-  enc.color = colorField ? { field: colorField, type: colorScale.type || "quantitative", scale: { interpolate: "lab", ...colorScale.scale }, legend: { title: colorTitle, orient: "bottom", direction: "horizontal", format: colorScale.format || undefined, gradientLength: 160 } } : { value: C.teal };
+  enc.color = colorField ? { field: colorField, type: colorScale.type || "quantitative", scale: { interpolate: "lab", ...colorScale.scale }, legend: { title: colorTitle, titleLimit: 320, columns: colorColumns, orient: "bottom", direction: "horizontal", format: colorScale.format || undefined, gradientLength: 160 } } : { value: C.teal };
   return { projection: { auto: true, bbox },
     layer: [{ data: { sphere: true }, mark: { type: "geoshape", fill: C.sea, stroke: C.border } },
       { data: { values: LAND, format: { type: "topojson", feature: "land" } }, mark: { type: "geoshape", fill: C.land, stroke: "#2a6ba3", strokeWidth: 0.4 } },
-      { mark: { type: "circle", opacity: 0.8, stroke: "#06121f", strokeWidth: 0.5 }, encoding: enc }] };
+      { mark: { type: "circle", opacity: 0.8, stroke: "#06121f", strokeWidth: 0.5, clip: !!bbox }, encoding: enc }] };
 }
 function Shell({ title, subtitle, meta, children, defs, prompts, source }) {
   return (<div className="mi"><style>{CSS}</style>
@@ -173,7 +186,7 @@ function Body({ meta }) {
   const qCty = useQ(`run: disruption_countries -> { where: ${W}  group_by: country_label is country_name  aggregate: event_count is events_naming  order_by: event_count desc, country_label  limit: 10 }`);
   const qAn = useQ(`run: chokepoint_anomalies -> { where: true${year === "All years" ? "" : ` and anomaly_year = ${Number(year)}`}  group_by: chokepoint_name  aggregate: anomaly_days, low_days, high_days, testable_days  order_by: anomaly_days desc, chokepoint_name  limit: 10 }`);
   const events = qEvents.rows || [];
-  const E = events.find((e) => String(e.eventid) === String(eid)) || events.find((e) => e.n_affectedports > 0) || events[0];
+  const E = events.find((e) => String(e.eventid) === String(eid)) || events.reduce((b, e) => ((e.n_affectedports || 0) > ((b && b.n_affectedports) || 0) ? e : b), null) || events[0];
   const EID = E ? Number(E.eventid) : null;
   const qWinAll = useQ(EID ? `run: disruption_windows -> { where: eventid = ${EID}  aggregate: event_port_pairs, calls_per_day_event, calls_per_day_prior_year, event_vs_prior_year, calls_per_day_pre28, event_vs_pre28 }` : "run: data_meta -> { select: port_data_end }");
   const qWin = useQ(EID ? `run: disruption_windows -> { where: eventid = ${EID}  group_by: port_name, port_country  aggregate: calls_per_day_event, calls_per_day_prior_year, event_vs_prior_year, calls_per_day_pre28, event_vs_pre28  order_by: calls_per_day_event desc, port_name  limit: 40 }` : "run: data_meta -> { select: port_data_end }");
@@ -188,9 +201,9 @@ function Body({ meta }) {
 
   const yearSpec = useMemo(() => ({ padding: { left: 46, right: 26, top: 8, bottom: 70 }, mark: { type: "bar" }, encoding: { x: { field: "event_year", type: "ordinal", title: null, axis: { labelAngle: 0 } }, y: { field: "event_count", type: "quantitative", title: "Confirmed events", stack: "zero" },
     color: { field: "event_type", type: "nominal", scale: { domain: EV_TYPES, range: EV_TYPES.map((t) => EV_COLORS[t]) }, legend: { title: null, orient: "bottom", columns: 3 } } } }), []);
-  const ctySpec = useMemo(() => ({ padding: { left: 110, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.teal, cornerRadiusEnd: 3 }, encoding: { y: { field: "country_label", type: "nominal", sort: "-x", title: null, axis: { labelLimit: 104 } }, x: { field: "event_count", type: "quantitative", title: "Events naming the country", axis: { tickMinStep: 1 } } } }), []);
+  const ctySpec = useMemo(() => ({ padding: { left: 165, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.teal, cornerRadiusEnd: 3 }, encoding: { y: { field: "country_label", type: "nominal", sort: "-x", title: null }, x: { field: "event_count", type: "quantitative", title: "Events naming the country", axis: { tickMinStep: 1 } } } }), []);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "size", sizeTitle: "Ports listed (min. 1)", colorField: "event_type", colorTitle: "Event type", colorScale: { type: "nominal", scale: { domain: EV_TYPES, range: EV_TYPES.map((t) => EV_COLORS[t]) } }, sizeRange: [30, 600], tooltip: [] }), []);
-  const anSpec = useMemo(() => ({ padding: { left: 130, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.amber, cornerRadiusEnd: 3 }, encoding: { y: { field: "chokepoint_name", type: "nominal", sort: "-x", title: null }, x: { field: "anomaly_days", type: "quantitative", title: "Days flagged as statistically unusual", axis: { tickMinStep: 1 } } } }), []);
+  const anSpec = useMemo(() => ({ padding: { left: 150, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.amber, cornerRadiusEnd: 3 }, encoding: { y: { field: "chokepoint_name", type: "nominal", sort: "-x", title: null }, x: { field: "anomaly_days", type: "quantitative", title: "Days flagged as statistically unusual", axis: { tickCount: 4 } } } }), []);
 
   return (<>
     <div className="bar"><Select label="Event type" value={etype} options={["All types", ...EV_TYPES]} onChange={(v) => { setType(v); setEid(""); }} />
@@ -209,7 +222,7 @@ function Body({ meta }) {
       <Card title="Countries named in the most events" note="Selected type and year. One event can name several countries and counts under each, so bars add up to more than the number of events." q={qCty} h={280}><Chart spec={ctySpec} data={qCty.rows || []} height={280} tip={tipCty} /></Card>
     </div>
     <div className="grid g2">
-      <Card title="Where events were centred" note="Bubble size = number of ports PortWatch lists (events with none shown smallest). Colour = event type." q={qEvents} h={320}><Chart spec={mapSpec} data={evMap} aspect={0.62} tip={tipEv} /></Card>
+      <Card title="Where events were centred" note="Bubble size = number of ports PortWatch lists (events with none shown smallest). Colour = event type." q={qEvents} h={320}><Chart spec={mapSpec} data={evMap} aspect={0.52} tip={tipEv} /></Card>
       <Card title="Events" note="Newest first. Click a row to see port activity around it." q={qEvents} h={320}>
         <div className="scroll" style={{ maxHeight: 380 }}><table><thead><tr><th>Event</th><th>Start</th><th>Days</th><th>Ports</th></tr></thead>
           <tbody>{events.map((e) => <tr key={e.eventid} onClick={() => setEid(String(e.eventid))} style={{ cursor: "pointer", background: E && e.eventid === E.eventid ? "#0f3555" : "transparent" }}><td title={`${e.event_type}, ${e.country}`}>{e.event_name}</td><td>{fmtDay(e.from_date)}</td><td>{e.duration_days}</td><td>{e.n_affectedports || 0}</td></tr>)}</tbody></table></div></Card>
@@ -224,6 +237,7 @@ function Body({ meta }) {
         </div>
         <div className="scroll" style={{ maxHeight: 300 }}><table><thead><tr><th>Port</th><th>Country</th><th>During</th><th>Year before</th><th>Change</th><th>28 days before</th><th>Change</th></tr></thead>
           <tbody>{(qWin.rows || []).map((r, i) => <tr key={i}><td>{r.port_name}</td><td>{r.port_country}</td><td>{fmtNum(r.calls_per_day_event, 2)}</td><td>{fmtNum(r.calls_per_day_prior_year, 2)}</td><td className={tone(r.event_vs_prior_year)}>{pctU(r.event_vs_prior_year)}</td><td>{fmtNum(r.calls_per_day_pre28, 2)}</td><td className={tone(r.event_vs_pre28)}>{pctU(r.event_vs_pre28)}</td></tr>)}</tbody></table></div>
+        {win.event_port_pairs < 5 ? <p className="note" style={{ color: C.amber, marginTop: 6 }}>Only {fmtInt(win.event_port_pairs)} port(s) are compared. With so few port-days, small counts swing the percentages widely (for example one missing call can read as -100%).</p> : null}
         <p className="note" style={{ marginTop: 6 }}>Values are calls per port-day. Change = event rate over comparison rate minus 1. Ports without a full comparison window show n/a.</p></>
         : <p className="note">PortWatch lists no ports for this event, so there is nothing to compare with port activity.{(qChoke.rows || []).length ? ` It lists chokepoints instead: ${(qChoke.rows || []).map((r) => r.chokepoint_name).join(", ")}. See Chokepoint Monitoring.` : ""}</p>}
     </Card> : null}

@@ -20,7 +20,7 @@ function Body({ meta }) {
   const qCty = useQ(`run: disruption_countries -> { where: ${W}  group_by: country_label is country_name  aggregate: event_count is events_naming  order_by: event_count desc, country_label  limit: 10 }`);
   const qAn = useQ(`run: chokepoint_anomalies -> { where: true${year === "All years" ? "" : ` and anomaly_year = ${Number(year)}`}  group_by: chokepoint_name  aggregate: anomaly_days, low_days, high_days, testable_days  order_by: anomaly_days desc, chokepoint_name  limit: 10 }`);
   const events = qEvents.rows || [];
-  const E = events.find((e) => String(e.eventid) === String(eid)) || events.find((e) => e.n_affectedports > 0) || events[0];
+  const E = events.find((e) => String(e.eventid) === String(eid)) || events.reduce((b, e) => ((e.n_affectedports || 0) > ((b && b.n_affectedports) || 0) ? e : b), null) || events[0];
   const EID = E ? Number(E.eventid) : null;
   const qWinAll = useQ(EID ? `run: disruption_windows -> { where: eventid = ${EID}  aggregate: event_port_pairs, calls_per_day_event, calls_per_day_prior_year, event_vs_prior_year, calls_per_day_pre28, event_vs_pre28 }` : "run: data_meta -> { select: port_data_end }");
   const qWin = useQ(EID ? `run: disruption_windows -> { where: eventid = ${EID}  group_by: port_name, port_country  aggregate: calls_per_day_event, calls_per_day_prior_year, event_vs_prior_year, calls_per_day_pre28, event_vs_pre28  order_by: calls_per_day_event desc, port_name  limit: 40 }` : "run: data_meta -> { select: port_data_end }");
@@ -35,9 +35,9 @@ function Body({ meta }) {
 
   const yearSpec = useMemo(() => ({ padding: { left: 46, right: 26, top: 8, bottom: 70 }, mark: { type: "bar" }, encoding: { x: { field: "event_year", type: "ordinal", title: null, axis: { labelAngle: 0 } }, y: { field: "event_count", type: "quantitative", title: "Confirmed events", stack: "zero" },
     color: { field: "event_type", type: "nominal", scale: { domain: EV_TYPES, range: EV_TYPES.map((t) => EV_COLORS[t]) }, legend: { title: null, orient: "bottom", columns: 3 } } } }), []);
-  const ctySpec = useMemo(() => ({ padding: { left: 110, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.teal, cornerRadiusEnd: 3 }, encoding: { y: { field: "country_label", type: "nominal", sort: "-x", title: null, axis: { labelLimit: 104 } }, x: { field: "event_count", type: "quantitative", title: "Events naming the country", axis: { tickMinStep: 1 } } } }), []);
+  const ctySpec = useMemo(() => ({ padding: { left: 165, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.teal, cornerRadiusEnd: 3 }, encoding: { y: { field: "country_label", type: "nominal", sort: "-x", title: null }, x: { field: "event_count", type: "quantitative", title: "Events naming the country", axis: { tickMinStep: 1 } } } }), []);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "size", sizeTitle: "Ports listed (min. 1)", colorField: "event_type", colorTitle: "Event type", colorScale: { type: "nominal", scale: { domain: EV_TYPES, range: EV_TYPES.map((t) => EV_COLORS[t]) } }, sizeRange: [30, 600], tooltip: [] }), []);
-  const anSpec = useMemo(() => ({ padding: { left: 130, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.amber, cornerRadiusEnd: 3 }, encoding: { y: { field: "chokepoint_name", type: "nominal", sort: "-x", title: null }, x: { field: "anomaly_days", type: "quantitative", title: "Days flagged as statistically unusual", axis: { tickMinStep: 1 } } } }), []);
+  const anSpec = useMemo(() => ({ padding: { left: 150, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.amber, cornerRadiusEnd: 3 }, encoding: { y: { field: "chokepoint_name", type: "nominal", sort: "-x", title: null }, x: { field: "anomaly_days", type: "quantitative", title: "Days flagged as statistically unusual", axis: { tickCount: 4 } } } }), []);
 
   return (<>
     <div className="bar"><Select label="Event type" value={etype} options={["All types", ...EV_TYPES]} onChange={(v) => { setType(v); setEid(""); }} />
@@ -56,7 +56,7 @@ function Body({ meta }) {
       <Card title="Countries named in the most events" note="Selected type and year. One event can name several countries and counts under each, so bars add up to more than the number of events." q={qCty} h={280}><Chart spec={ctySpec} data={qCty.rows || []} height={280} tip={tipCty} /></Card>
     </div>
     <div className="grid g2">
-      <Card title="Where events were centred" note="Bubble size = number of ports PortWatch lists (events with none shown smallest). Colour = event type." q={qEvents} h={320}><Chart spec={mapSpec} data={evMap} aspect={0.62} tip={tipEv} /></Card>
+      <Card title="Where events were centred" note="Bubble size = number of ports PortWatch lists (events with none shown smallest). Colour = event type." q={qEvents} h={320}><Chart spec={mapSpec} data={evMap} aspect={0.52} tip={tipEv} /></Card>
       <Card title="Events" note="Newest first. Click a row to see port activity around it." q={qEvents} h={320}>
         <div className="scroll" style={{ maxHeight: 380 }}><table><thead><tr><th>Event</th><th>Start</th><th>Days</th><th>Ports</th></tr></thead>
           <tbody>{events.map((e) => <tr key={e.eventid} onClick={() => setEid(String(e.eventid))} style={{ cursor: "pointer", background: E && e.eventid === E.eventid ? "#0f3555" : "transparent" }}><td title={`${e.event_type}, ${e.country}`}>{e.event_name}</td><td>{fmtDay(e.from_date)}</td><td>{e.duration_days}</td><td>{e.n_affectedports || 0}</td></tr>)}</tbody></table></div></Card>
@@ -71,6 +71,7 @@ function Body({ meta }) {
         </div>
         <div className="scroll" style={{ maxHeight: 300 }}><table><thead><tr><th>Port</th><th>Country</th><th>During</th><th>Year before</th><th>Change</th><th>28 days before</th><th>Change</th></tr></thead>
           <tbody>{(qWin.rows || []).map((r, i) => <tr key={i}><td>{r.port_name}</td><td>{r.port_country}</td><td>{fmtNum(r.calls_per_day_event, 2)}</td><td>{fmtNum(r.calls_per_day_prior_year, 2)}</td><td className={tone(r.event_vs_prior_year)}>{pctU(r.event_vs_prior_year)}</td><td>{fmtNum(r.calls_per_day_pre28, 2)}</td><td className={tone(r.event_vs_pre28)}>{pctU(r.event_vs_pre28)}</td></tr>)}</tbody></table></div>
+        {win.event_port_pairs < 5 ? <p className="note" style={{ color: C.amber, marginTop: 6 }}>Only {fmtInt(win.event_port_pairs)} port(s) are compared. With so few port-days, small counts swing the percentages widely (for example one missing call can read as -100%).</p> : null}
         <p className="note" style={{ marginTop: 6 }}>Values are calls per port-day. Change = event rate over comparison rate minus 1. Ports without a full comparison window show n/a.</p></>
         : <p className="note">PortWatch lists no ports for this event, so there is nothing to compare with port activity.{(qChoke.rows || []).length ? ` It lists chokepoints instead: ${(qChoke.rows || []).map((r) => r.chokepoint_name).join(", ")}. See Chokepoint Monitoring.` : ""}</p>}
     </Card> : null}

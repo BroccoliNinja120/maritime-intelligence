@@ -37,3 +37,6 @@ v6 live (main@c21f7e4): health ok, 49/49 benchmarks pass on hosted data. Local, 
 
 ## Update (2026-12-14, night)
 v7 live (main@8ab6a7e), rollback tag rollback-live-v6. Health ok, 49/49 hosted benchmarks, connector parity vs v6. Final acceptance in progress: docs/ACCEPTANCE_LOG.md (manual steps 1-6 pending, run by user).
+
+## Update (2026-12-14, acceptance round 1)
+Live is v7. Local v8 candidate (UI/map fixes, Q47/Q48; 51/51) committed, NOT published. Findings in docs/ACCEPTANCE_LOG.md. Waiting: admin approval to publish v8, then manual live checks (Overview, non-admin, filters).

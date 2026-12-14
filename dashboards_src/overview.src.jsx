@@ -43,7 +43,7 @@ function Body({ meta }) {
   const vesSpec = useMemo(() => ({ mark: { type: "bar" }, encoding: { x: { field: "period_start", type: "temporal", timeUnit: "yearmonth", title: null }, y: { field: "calls", type: "quantitative", title: "Port calls per month (core ports)", stack: "zero" },
     color: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: { title: null, orient: "bottom", columns: 3 } },
     tooltip: [{ field: "type", title: "Vessel type" }, { field: "period_start", type: "temporal", title: "Month", format: "%b %Y" }, { field: "calls", title: "Port calls", format: "," }] } }), []);
-  const ctySpec = useMemo(() => ({ padding: { left: 118, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.teal, cornerRadiusEnd: 3 }, encoding: { y: { field: "country", type: "nominal", sort: "-x", title: null }, x: { field: "tonnes_m", type: "quantitative", title: "Estimated import + export tonnes, last 12 months (millions)" },
+  const ctySpec = useMemo(() => ({ padding: { left: 150, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", color: C.teal, cornerRadiusEnd: 3 }, encoding: { y: { field: "country", type: "nominal", sort: "-x", title: null }, x: { field: "tonnes_m", type: "quantitative", title: "Estimated tonnes (millions)" },
     tooltip: [{ field: "country", title: "Country" }, { field: "tonnes_m", title: "Est. tonnes (millions)", format: ",.0f" }, { field: "calls", title: "Port calls", format: "," }] } }), []);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "calls", sizeTitle: "Port calls, last 12 months", colorField: "region", colorTitle: "Region", colorScale: { type: "nominal", scale: { domain: Object.keys(REGION_COLORS), range: Object.values(REGION_COLORS), interpolate: undefined } }, sizeRange: [6, 520],
     tooltip: [{ field: "port_name", title: "Port" }, { field: "country", title: "Country" }, { field: "calls", title: "Port calls (last 12 months)", format: "," }] }), []);
@@ -62,11 +62,11 @@ function Body({ meta }) {
     </div>
     <div className="grid g2">
       <Card title="Year-on-year change by region (last 36 months)" note="Core ports. Not filtered by the region selector, so regions can be compared." q={qReg} h={280}><Chart spec={regSpec} data={regData} height={280} tip={tipReg} hover={HOVER_REG} /></Card>
-      <Card title="Port calls by vessel type (last 48 months)" note="Core ports in the selected region." q={qVes} h={280}><Chart spec={vesSpec} data={vesData} height={280} tip={tipVes} /></Card>
+      <Card title="Port calls by vessel type (last 48 months)" note="Stacked bars show the number of port calls each month (not shares). Core ports in the selected region." q={qVes} h={280}><Chart spec={vesSpec} data={vesData} height={280} tip={tipVes} /></Card>
     </div>
     <div className="grid g2">
-      <Card title="Top 15 countries by estimated trade tonnes" note="Last 12 complete months, all reporting ports (not only core), selected region." q={qCty} h={360}><Chart spec={ctySpec} data={ctyData} height={360} tip={tipCty} /></Card>
-      <Card title="Busiest ports (top 1,500, last 12 months)" note="Bubble size = port calls; colour = region. Port calls count ships arriving, not congestion." q={qMap} h={360}><Chart spec={mapSpec} data={qMap.rows || []} aspect={0.62} tip={tipPort} /></Card>
+      <Card title="Top 15 countries by estimated trade tonnes" note="Estimated imports plus exports over the last 12 complete months; all reporting ports (not only core), selected region." q={qCty} h={360}><Chart spec={ctySpec} data={ctyData} height={360} tip={tipCty} /></Card>
+      <Card title="Busiest ports (top 1,500, last 12 months)" note="Bubble size = port calls; colour = region. Port calls count ships arriving, not congestion." q={qMap} h={360}><Chart spec={mapSpec} data={qMap.rows || []} aspect={0.52} tip={tipPort} /></Card>
     </div>
   </>);
 }

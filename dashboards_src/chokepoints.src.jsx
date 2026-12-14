@@ -40,8 +40,8 @@ function Body({ meta }) {
       color: { field: "flag", type: "nominal", scale: { domain: ["low", "high"], range: [C.amber, C.blue] }, legend: { title: "Flagged as statistically unusual", orient: "bottom", labelExpr: "datum.label == 'low' ? 'Unusually low day' : 'Unusually high day'" } },
       tooltip: [{ field: "date", type: "temporal", title: "Flagged day", format: "%d %b %Y" }, { field: "transits", title: "Transits", format: "," }, { field: "avg7", title: "7-day average", format: ",.1f" }, { field: "flag", title: "Direction vs previous 28 days" }] } }] }), []);
   const typeData = useMemo(() => { const r = (qType.rows || [])[0]; if (!r) return []; const t = [["Container", r.transits_container], ["Dry bulk", r.transits_dry_bulk], ["General cargo", r.transits_general_cargo], ["Ro-Ro", r.transits_roro], ["Tanker", r.transits_tanker]]; const s = t.reduce((a, b) => a + (b[1] || 0), 0); return t.map(([type, n]) => ({ type, transits: n, share: s ? n / s : 0 })); }, [qType.rows]);
-  const typeSpec = useMemo(() => ({ padding: { left: 100, right: 12, top: 8, bottom: 40 }, mark: { type: "bar", cornerRadiusEnd: 3 }, encoding: { y: { field: "type", type: "nominal", sort: "-x", title: null },
-    x: { field: "transits", type: "quantitative", title: "Transits, last 12 complete months" }, color: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: null },
+  const typeSpec = useMemo(() => ({ padding: { left: 92, right: 14, top: 8, bottom: 40 }, mark: { type: "bar", cornerRadiusEnd: 3 }, encoding: { y: { field: "type", type: "nominal", sort: "-x", title: null },
+    x: { field: "transits", type: "quantitative", title: "Transits" }, color: { field: "type", type: "nominal", scale: { domain: Object.keys(TYPE_COLORS), range: Object.values(TYPE_COLORS) }, legend: null },
     tooltip: [{ field: "type", title: "Vessel type" }, { field: "transits", title: "Transits", format: "," }, { field: "share", title: "Share of transits", format: ".1%" }] } }), []);
   const mapData = useMemo(() => (qMap.rows || []).map((r) => ({ ...r, yoy: r.t_prev ? r.t_now / r.t_prev - 1 : null })), [qMap.rows]);
   const mapSpec = useMemo(() => worldSpec({ sizeField: "t_now", sizeTitle: "Transits in last complete month", colorField: "yoy", colorTitle: "Change vs same month last year",
@@ -70,14 +70,14 @@ function Body({ meta }) {
         <Chart spec={monSpec} data={mon} height={300} tip={tipMon} hover={HOVER_MON} /></Card>
     </div>
     <div className="grid g3">
-      <Card title="Vessel types, last 12 months" note={`Share of ${cp} transits by vessel type.`} q={qType} h={200}><Chart spec={typeSpec} data={typeData} height={200} tip={tipType} /></Card>
+      <Card title="Transits by vessel type, last 12 months" note={`Bars show the number of ${cp} transits; hover for each type's share of the total.`} q={qType} h={200}><Chart spec={typeSpec} data={typeData} height={200} tip={tipType} /></Card>
       <Card title="Year-on-year change by chokepoint (last 12 complete months)" note="Teal = more transits than the same month a year earlier, orange = fewer. Click a row to select it." q={{ loading: qHeat.loading || qList.loading, error: qHeat.error }} h={300} style={{ gridColumn: "span 2" }}>
-        <div className="scroll" style={{ maxHeight: "none", overflow: "visible" }}><table><thead><tr><th>Chokepoint</th>{heat.months.map((m) => <th key={m}>{fmtMonthShort(m)}</th>)}</tr></thead>
+        <div style={{ overflowX: "auto" }}><table><thead><tr><th>Chokepoint</th>{heat.months.map((m) => <th key={m}>{fmtMonthShort(m)}</th>)}</tr></thead>
           <tbody>{order.map((n) => <tr key={n} onClick={() => setCp(n)} style={{ cursor: "pointer", background: n === cp ? "#0f3555" : "transparent" }}><td>{n}</td>{heat.months.map((m) => { const v = (heat.by[n] || {})[m]; return <td key={m} style={cell(v)} title={`${n}, ${m}: ${fmtPct(v)}`}>{v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(Math.round(v * 100)) + "%"}</td>; })}</tr>)}</tbody></table></div>
         <p className="note" style={{ marginTop: 6 }}>Cells show the % change in monthly transits versus the same month a year earlier (column headings are year-month).</p></Card>
     </div>
     <Card title="Where the 28 chokepoints are" note="Bubble size = transits in the last complete month; colour = change versus the same month a year earlier." q={qMap} h={380}>
-      <Chart spec={mapSpec} data={mapData} aspect={0.62} tip={tipMap} /></Card>
+      <Chart spec={mapSpec} data={mapData} aspect={0.52} tip={tipMap} /></Card>
   </>);
 }
 export default function Dashboard() {
