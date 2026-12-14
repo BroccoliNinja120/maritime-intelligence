@@ -1,7 +1,7 @@
 const T = { x: { field: "date", type: "temporal" }, y: { field: "transits", type: "quantitative" } };
 const HOVER_DAY = T, HOVER_MON = { x: { field: "period_start", type: "temporal" }, y: { field: "index_2023", type: "quantitative" } };
-const tipDay = (r) => `${r.date}\nTransits: ${fmtInt(r.transits)}\n7-day average: ${r.avg7 == null ? "n/a" : r.avg7.toFixed(1)}` + (r.flag ? `\nFlagged: unusually ${r.flag} versus the previous 28 days (statistical flag, not a confirmed event)` : "");
-const tipMon = (r) => `${fmtDate(r.period_start).slice(0, 7)}\nTransits: ${fmtInt(r.transits)}\nIndex (2023 = 100): ${r.index_2023 == null ? "n/a" : r.index_2023.toFixed(1)}\nYear on year: ${fmtPct(r.transits_yoy_pct)}`;
+const tipDay = (r) => `${fmtDay(r.date)}\nTransits: ${fmtInt(r.transits)}\n7-day average: ${fmtNum(r.avg7, 1)}` + (r.flag ? `\nFlagged: unusually ${r.flag} versus the previous 28 days (statistical flag, not a confirmed event)` : "");
+const tipMon = (r) => `${fmtMonth(r.period_start)}\nTransits: ${fmtInt(r.transits)}\nIndex (2023 = 100): ${fmtNum(r.index_2023, 1)}\nYear on year: ${fmtPct(r.transits_yoy_pct)}`;
 const tipType = (r) => `${r.type}\nTransits (12 months): ${fmtInt(r.transits)}\nShare: ${(r.share * 100).toFixed(1)}%`;
 const tipMap = (r) => `${r.chokepoint_name}\nTransits (last complete month): ${fmtInt(r.t_now)}\nYear on year: ${fmtPct(r.yoy)}`;
 function Body({ meta }) {
@@ -57,14 +57,14 @@ function Body({ meta }) {
     <div className="bar"><Select label="Chokepoint" value={cp} options={order.length ? order : [cp]} onChange={setCp} />
       <span className="chip">Selected: <b>{cp}</b></span></div>
     <div className="grid kpis">
-      <Kpi loading={qMon.loading} label={`Transits, ${lastM.slice(0, 7)}`} value={last ? fmtInt(last.transits) : "n/a"} delta={last ? fmtPct(last.transits_yoy_pct) + " vs same month last year" : ""} tone={last ? tone(last.transits_yoy_pct) : ""} />
-      <Kpi loading={qDay.loading} label="7-day average transits per day" value={lastDay ? fmtInt(lastDay.avg7) : "n/a"} delta={lastDay ? "to " + lastDay.date : ""} />
-      <Kpi loading={qMon.loading} label="Index vs 2023 average" value={last && last.index_2023 != null ? last.index_2023.toFixed(0) : "n/a"} delta="2023 monthly average = 100" />
-      <Kpi loading={qMon.loading} label="Estimated transit capacity (tonnes)" value={last ? fmtBig(last.est_transit_capacity_tonnes) : "n/a"} delta={last ? fmtPct(last.capacity_yoy_pct) + " vs last year" : ""} tone={last ? tone(last.capacity_yoy_pct) : ""} note="Estimate of vessel carrying capacity" />
+      <Kpi loading={qMon.loading} label={`Transits, ${fmtMonth(lastM)}`} value={last ? fmtInt(last.transits) : "n/a"} delta={last ? dlt(last.transits_yoy_pct, "vs same month last year") : ""} tone={last ? tone(last.transits_yoy_pct) : ""} />
+      <Kpi loading={qDay.loading} label="7-day average transits per day" value={lastDay ? fmtInt(lastDay.avg7) : "n/a"} delta={lastDay ? "to " + fmtDay(lastDay.date) : ""} />
+      <Kpi loading={qMon.loading} label="Index vs 2023 average" value={last ? fmtNum(last.index_2023, 0) : "n/a"} delta="2023 monthly average = 100" />
+      <Kpi loading={qMon.loading} label="Estimated transit capacity (tonnes)" value={last ? fmtBig(last.est_transit_capacity_tonnes) : "n/a"} delta={last ? dlt(last.capacity_yoy_pct, "vs last year") : ""} tone={last ? tone(last.capacity_yoy_pct) : ""} note="Estimate of vessel carrying capacity" />
       <Kpi loading={qAn.loading} label="Days flagged unusual, last 90 days" value={String(flagged90.length)} delta={`${nLow} low, ${nHigh} high`} note="Statistical flag, not an event" />
     </div>
     <div className="grid g2">
-      <Card title={`Daily transits and 7-day average, ${cp}`} note="Last 18 weeks. Diamonds mark days that were unusual compared with the previous 28 days (|z| >= 3). They are statistical flags, not confirmed disruptions." q={{ loading: qDay.loading || qAn.loading, error: qDay.error || qAn.error }} h={300}>
+      <Card title={`Daily transits and 7-day average, ${cp}`} note="Last 18 weeks. Diamonds mark days that were unusual compared with the previous 28 days (a z-score of 3 or more, up or down). They are statistical flags, not confirmed disruptions." q={{ loading: qDay.loading || qAn.loading, error: qDay.error || qAn.error }} h={300}>
         <Chart spec={daySpec} data={day} height={300} tip={tipDay} hover={HOVER_DAY} /></Card>
       <Card title={`Monthly transits indexed to 2023, ${cp}`} note="Complete months only. Dashed line = 2023 monthly average. Describes level, not cause." q={qMon} h={300}>
         <Chart spec={monSpec} data={mon} height={300} tip={tipMon} hover={HOVER_MON} /></Card>
@@ -72,7 +72,7 @@ function Body({ meta }) {
     <div className="grid g3">
       <Card title="Vessel types, last 12 months" note={`Share of ${cp} transits by vessel type.`} q={qType} h={200}><Chart spec={typeSpec} data={typeData} height={200} tip={tipType} /></Card>
       <Card title="Year-on-year change by chokepoint (last 12 complete months)" note="Teal = more transits than the same month a year earlier, orange = fewer. Click a row to select it." q={{ loading: qHeat.loading || qList.loading, error: qHeat.error }} h={300} style={{ gridColumn: "span 2" }}>
-        <div className="scroll" style={{ maxHeight: "none", overflow: "visible" }}><table><thead><tr><th>Chokepoint</th>{heat.months.map((m) => <th key={m}>{m.slice(2, 7)}</th>)}</tr></thead>
+        <div className="scroll" style={{ maxHeight: "none", overflow: "visible" }}><table><thead><tr><th>Chokepoint</th>{heat.months.map((m) => <th key={m}>{fmtMonthShort(m)}</th>)}</tr></thead>
           <tbody>{order.map((n) => <tr key={n} onClick={() => setCp(n)} style={{ cursor: "pointer", background: n === cp ? "#0f3555" : "transparent" }}><td>{n}</td>{heat.months.map((m) => { const v = (heat.by[n] || {})[m]; return <td key={m} style={cell(v)} title={`${n}, ${m}: ${fmtPct(v)}`}>{v == null ? "–" : (v >= 0 ? "+" : "−") + Math.abs(Math.round(v * 100)) + "%"}</td>; })}</tr>)}</tbody></table></div>
         <p className="note" style={{ marginTop: 6 }}>Cells show the % change in monthly transits versus the same month a year earlier (column headings are year-month).</p></Card>
     </div>
@@ -85,7 +85,7 @@ export default function Dashboard() {
   return (<Shell title="Chokepoint Monitoring" subtitle="Vessel transits through 28 straits and canals: recent daily pattern, monthly level against a 2023 reference, and which chokepoints changed most. Statistical flags are shown apart from confirmed events."
     meta={meta} source="chokepoint transits (e.g. the Suez Canal, Strait of Hormuz, Panama Canal)"
     prompts={["How did Suez Canal transits change in 2024 compared with 2023?", "Which chokepoints have the most days flagged as unusually low this year?", "Show daily Bab el-Mandeb transits for the last 90 days"]}
-    defs={<ul><li><b>Transits</b>: ships passing a chokepoint (PortWatch, from ship tracking). Not delays or cargo value.</li><li><b>Estimated transit capacity</b>: carrying capacity of the ships that passed, in tonnes; an estimate, not cargo carried.</li><li><b>Index vs 2023</b>: monthly transits divided by the 2023 monthly average x 100. A reference level only; it says nothing about why transits changed.</li><li><b>Year on year</b>: same calendar month, complete months only.</li><li><b>Flagged unusual day</b>: a day whose transits differ from the previous 28 days by |z| &gt;= 3 and at least 3 transits and 20%. A statistical flag, <b>not</b> a confirmed disruption; confirmed events are on the Supply Chain Disruptions page.</li><li>Port and chokepoint data end on different days; see the chips above.</li></ul>}>
+    defs={<ul><li><b>Transits</b>: ships passing a chokepoint (PortWatch, from ship tracking). Not delays or cargo value.</li><li><b>Estimated transit capacity</b>: carrying capacity of the ships that passed, in tonnes; an estimate, not cargo carried.</li><li><b>Index vs 2023</b>: monthly transits divided by the 2023 monthly average x 100. A reference level only; it says nothing about why transits changed.</li><li><b>Year on year</b>: same calendar month, complete months only.</li><li><b>Flagged unusual day</b>: a day whose transits differ from the previous 28 days by a z-score of 3 or more, at least 3 transits and at least 20%. A statistical flag, <b>not</b> a confirmed disruption; confirmed events are on the Supply Chain Disruptions page.</li><li>Port and chokepoint data end on different days; see the chips above.</li></ul>}>
     {q.error ? <div className="err">Could not load data freshness: {String(q.error.message || q.error)}</div> : meta ? <Body meta={meta} /> : <Skel h={400} />}
   </Shell>);
 }

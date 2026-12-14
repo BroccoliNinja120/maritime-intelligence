@@ -6,7 +6,9 @@ const LAND = /*LAND*/{"type":"Topology","objects":{"land":{"type":"GeometryColle
 const C = { bg: "#06121f", card: "#0b2036", border: "#17405f", text: "#e6f1fb", muted: "#a8c3d9", teal: "#3fd0c9",
   blue: "#5aa9ff", amber: "#f2a65a", grid: "#14324d", sea: "#081a2c", land: "#15385a" };
 const TYPE_COLORS = { Container: "#3fd0c9", "Dry bulk": "#5aa9ff", "General cargo": "#b78cf5", "Ro-Ro": "#f2a65a", Tanker: "#e8d36a" };
+const DASH = ["Global Maritime Overview", "Chokepoint Monitoring", "Port Intelligence", "Supply Chain Disruptions"];
 const CSS = `
+.mi .navhint{font-size:12px;color:${C.muted};margin:0 0 10px}.mi .navhint b{color:${C.text}}
 .mi{background:${C.bg};color:${C.text};font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 18px 28px;min-height:100vh;box-sizing:border-box}
 .mi *{box-sizing:border-box}
 .mi h1{font-size:24px;margin:0;letter-spacing:.2px}
@@ -42,10 +44,18 @@ const CSS = `
 .mi code{background:#0a2a45;padding:1px 5px;border-radius:4px;font-size:11px}
 @media (max-width:560px){.mi{padding:12px 10px}.mi h1{font-size:19px}.mi .kpi .val{font-size:22px}}
 `;
-const fmtInt = (n) => (n == null || isNaN(n)) ? "n/a" : Math.round(Number(n)).toLocaleString("en-US");
-const fmtBig = (n) => { if (n == null || isNaN(n)) return "n/a"; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(2) + " bn" : a >= 1e6 ? (n / 1e6).toFixed(1) + " m" : fmtInt(n); };
-const fmtPct = (x) => (x == null || isNaN(x)) ? "n/a" : (x >= 0 ? "+" : "\u2212") + Math.abs(x * 100).toFixed(1) + "%";
+const ok = (x) => typeof x === "number" && Number.isFinite(x);
+const fmtInt = (n) => ok(n) ? Math.round(n).toLocaleString("en-US") : "n/a";
+const fmtBig = (n) => { if (!ok(n)) return "n/a"; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(2) + " bn" : a >= 1e6 ? (n / 1e6).toFixed(1) + " m" : fmtInt(n); };
+const fmtPct = (x) => ok(x) ? (x >= 0 ? "+" : "\u2212") + Math.abs(x * 100).toFixed(1) + "%" : "n/a";
+const fmtNum = (x, d = 1) => ok(x) ? x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "n/a";
 const fmtDate = (d) => d ? String(d).slice(0, 10) : "n/a";
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const fmtMonth = (d) => { const t = fmtDate(d); return t === "n/a" ? t : MON[+t.slice(5, 7) - 1] + " " + t.slice(0, 4); };
+const fmtMonthShort = (d) => { const t = fmtDate(d); return t === "n/a" ? t : MON[+t.slice(5, 7) - 1] + " " + t.slice(2, 4); };
+const fmtDay = (d) => { const t = fmtDate(d); return t === "n/a" ? t : +t.slice(8, 10) + " " + MON[+t.slice(5, 7) - 1] + " " + t.slice(0, 4); };
+// KPI sub-line for a change: signed % plus the comparison, or a plain statement when no comparison exists
+const dlt = (x, what, none = "No comparison available") => ok(x) ? fmtPct(x) + " " + what : none;
 const sq = (s) => String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 const ymd = (d) => d.toISOString().slice(0, 10);
 const addDays = (s, n) => { const d = new Date(String(s).slice(0, 10) + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return ymd(d); };
@@ -69,7 +79,7 @@ function Kpi({ label, value, delta, tone, note, loading }) {
     {loading ? <Skel h={34} /> : <div className="val">{value}</div>}
     <div className={"dl " + (tone || "")}>{loading ? " " : delta}</div>{note ? <div className="note" style={{ margin: 0 }}>{note}</div> : null}</div>);
 }
-const tone = (x) => x == null ? "" : x >= 0 ? "up" : "down";
+const tone = (x) => !ok(x) ? "" : x >= 0 ? "up" : "down";
 const mkType = (m) => (typeof m === "string" ? m : m && m.type);
 // Vega-Lite tooltips need a handler the dashboard runtime does not install, so each mark carries its text in aria-label
 // (via the `description` channel) and Chart shows it in its own tooltip box. `tip(row)` builds the text; `hover` adds an
@@ -87,8 +97,11 @@ function Chart({ spec, data, height = 260, aspect, tip, hover }) {
     if (typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver((e) => setW(Math.max(220, Math.floor(e[0].contentRect.width)))); ro.observe(el); return () => ro.disconnect(); }, []);
   const isMap = !!(spec.projection && spec.projection.auto);
   const W = Math.max(160, w - (isMap ? 16 : 100)), H = aspect ? Math.max(180, Math.round(W * aspect)) : height;
-  const rows = useMemo(() => (tip && data ? data.map((r) => ({ ...r, _tip: tip(r) })) : data), [data, tip]);
-  const base = useMemo(() => (tip ? decorate(spec, hover) : spec), [spec, tip, hover]);
+  const clean = (r) => { const o = {}; for (const k in r) o[k] = typeof r[k] === "number" && !Number.isFinite(r[k]) ? null : r[k]; return o; };
+  const rows = useMemo(() => (data ? data.map((r) => (tip ? { ...clean(r), _tip: tip(clean(r)) } : clean(r))) : data), [data, tip]);
+  const narrow0 = w < 430;
+  const spec1 = useMemo(() => (narrow0 && spec.layer ? { ...spec, layer: spec.layer.filter((l) => mkType(l.mark) !== "text") } : spec), [spec, narrow0]);
+  const base = useMemo(() => (tip ? decorate(spec1, hover) : spec1), [spec1, tip, hover]);
   const my = (d) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-80, Math.min(80, d)) * Math.PI / 360)));
   const projFor = () => { const bb = spec.projection.bbox; if (!bb) return { type: "equalEarth", scale: Math.min(W / 5.45, H / 2.75), translate: [W / 2, H / 2] };
     const x0 = bb[0] - 1.5, x1 = bb[2] + 1.5, y0 = bb[1] - 1.5, y1 = bb[3] + 1.5; const xr = (x1 - x0) * Math.PI / 180, yr = Math.abs(my(y1) - my(y0));
@@ -96,7 +109,7 @@ function Chart({ spec, data, height = 260, aspect, tip, hover }) {
   const narrow = w < 430;
   const sp = isMap ? { ...base, projection: projFor() } : base;
   const full = useMemo(() => ({ background: "transparent", autosize: { type: "pad", contains: "padding" }, padding: isMap ? { left: 6, right: 8, top: 4, bottom: narrow ? 70 : 44 } : { left: 46, right: 24, top: 8, bottom: narrow ? 64 : 40 }, ...sp, width: W, height: H,
-    config: { view: { stroke: null }, axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 12, titleFontSize: 12, titlePadding: 8 },
+    config: { view: { stroke: null }, axisX: { labelFlush: true, labelOverlap: true, labelFlushOffset: 2 }, axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 12, titleFontSize: 12, titlePadding: 8 },
       legend: { labelColor: C.muted, titleColor: C.muted, labelFontSize: 12, titleFontSize: 12, labelLimit: 170, ...(narrow ? { columns: 1 } : {}) }, title: { color: C.text } } }), [sp, W, H, narrow]);
   const onMove = (e) => { const t = e.target && e.target.closest ? e.target.closest("[aria-label]") : null; const txt = t && t.getAttribute("aria-label");
     if (!txt || txt.indexOf("\n") < 0 && txt.length < 3) { if (tp) setTp(null); return; }
@@ -123,11 +136,12 @@ function worldSpec({ bbox, sizeField, sizeTitle, colorField, colorTitle, colorSc
 function Shell({ title, subtitle, meta, children, defs, prompts, source }) {
   return (<div className="mi"><style>{CSS}</style>
     <h1>{title}</h1><p className="sub">{subtitle}</p>
+    <p className="navhint" aria-label="Dashboards">{DASH.map((d, i) => <span key={d}>{i ? " \u00b7 " : ""}{d === title ? <b>{d}</b> : d}</span>)} <span style={{ opacity: .75 }}>(switch with the menu at the top left)</span></p>
     <div className="bar">{meta ? <>
-      <span className="chip">Port data through <b>{fmtDate(meta.port_data_end)}</b></span>
-      <span className="chip">Last complete month <b>{fmtDate(meta.last_complete_month).slice(0, 7)}</b></span>
-      <span className="chip">Chokepoints through <b>{fmtDate(meta.chokepoint_data_end)}</b></span>
-      <span className="chip">Extracted <b>{fmtDate(meta.extracted_utc)}</b></span></> : <span className="chip">Checking data freshness...</span>}</div>
+      <span className="chip">Port data through <b>{fmtDay(meta.port_data_end)}</b></span>
+      <span className="chip">Last complete month <b>{fmtMonth(meta.last_complete_month)}</b></span>
+      <span className="chip">Chokepoints through <b>{fmtDay(meta.chokepoint_data_end)}</b></span>
+      <span className="chip">Extracted <b>{fmtDay(meta.extracted_utc)}</b></span></> : <span className="chip">Checking data freshness...</span>}</div>
     {children}
     <details><summary>Definitions and how to read this page</summary><div>{defs}</div></details>
     <div className="claude"><b style={{ color: C.text }}>Explore in Claude.</b> Connect <code>https://maritime-intelligence.duckdns.org/mcp</code> as a custom connector, then ask about {source}. Try: {prompts.map((p, i) => <span key={i}>{i ? " • " : ""}“{p}”</span>)}</div>
@@ -141,7 +155,7 @@ const EV_COLORS = { "Tropical cyclone": "#5aa9ff", Flood: "#3fd0c9", Earthquake:
 const EV_TYPES = Object.keys(EV_COLORS);
 const tipYear = (r) => `${r.event_year}, ${r.event_type}\nConfirmed events: ${fmtInt(r.event_count)}`;
 const tipCty = (r) => `${r.country_label}\nEvents naming this country: ${fmtInt(r.event_count)}`;
-const tipEv = (r) => `${r.event_name}\n${r.event_type} in ${r.country}\n${fmtDate(r.from_date)} to ${fmtDate(r.to_date)} (${r.duration_days} days)\nPorts listed by PortWatch: ${fmtInt(r.n_affectedports || 0)}`;
+const tipEv = (r) => `${r.event_name}\n${r.event_type} in ${r.country}\n${fmtDay(r.from_date)} to ${fmtDay(r.to_date)} (${r.duration_days} days)\nPorts listed by PortWatch: ${fmtInt(r.n_affectedports || 0)}`;
 const tipAn = (r) => `${r.chokepoint_name}\nDays flagged: ${r.anomaly_days} (${r.low_days} low, ${r.high_days} high)\nTestable days: ${fmtInt(r.testable_days)}\nStatistical flags, not events`;
 const pctU = (x) => fmtPct(x);
 
@@ -182,13 +196,13 @@ function Body({ meta }) {
     <div className="bar"><Select label="Event type" value={etype} options={["All types", ...EV_TYPES]} onChange={(v) => { setType(v); setEid(""); }} />
       <Select label="Year" value={year} options={["All years", ...years]} onChange={(v) => { setYear(v); setEid(""); }} />
       <span className="chip">Source: PortWatch confirmed disruption events</span></div>
-    <p className="note">The newest event starts {fmtDate(k.latest_event_start)}, {bigGap} days before port data ends ({fmtDate(meta.port_data_end)}). A recent period with no listed events does not show that nothing happened. 44 of 132 events list no ports, so they cannot be compared with port activity.</p>
+    <p className="note">The newest event starts {fmtDay(k.latest_event_start)}, {bigGap} days before port data ends ({fmtDay(meta.port_data_end)}). A recent period with no listed events does not show that nothing happened. 44 of 132 events list no ports, so they cannot be compared with port activity.</p>
     <div className="grid kpis">
       <Kpi loading={qKpi.loading} label="Confirmed events" value={fmtInt(k.event_count)} delta={etype + ", " + year} />
       <Kpi loading={qPortsHit.loading} label="Distinct ports listed" value={fmtInt(ph.affected_ports)} delta="Ports named in these events" />
-      <Kpi loading={qKpi.loading} label="Average duration" value={k.avg_duration_days == null ? "n/a" : k.avg_duration_days.toFixed(1) + " days"} delta="Start to end, inclusive" />
+      <Kpi loading={qKpi.loading} label="Average duration" value={ok(k.avg_duration_days) ? fmtNum(k.avg_duration_days, 1) + " days" : "n/a"} delta="Start to end, inclusive" />
       <Kpi loading={qKpi.loading} label="Events with no ports listed" value={fmtInt(k.events_without_ports)} delta="Not comparable with port data" />
-      <Kpi loading={qKpi.loading} label="Latest event start" value={fmtDate(k.latest_event_start)} delta="In this selection" />
+      <Kpi loading={qKpi.loading} label="Latest event start" value={fmtDay(k.latest_event_start)} delta="In this selection" />
     </div>
     <div className="grid g2">
       <Card title="Confirmed events per year, by type" note="Counts of events published by PortWatch (all years, selected type)." q={qByYear} h={280}><Chart spec={yearSpec} data={byYear} height={280} tip={tipYear} /></Card>
@@ -198,24 +212,24 @@ function Body({ meta }) {
       <Card title="Where events were centred" note="Bubble size = number of ports PortWatch lists (events with none shown smallest). Colour = event type." q={qEvents} h={320}><Chart spec={mapSpec} data={evMap} aspect={0.62} tip={tipEv} /></Card>
       <Card title="Events" note="Newest first. Click a row to see port activity around it." q={qEvents} h={320}>
         <div className="scroll" style={{ maxHeight: 380 }}><table><thead><tr><th>Event</th><th>Start</th><th>Days</th><th>Ports</th></tr></thead>
-          <tbody>{events.map((e) => <tr key={e.eventid} onClick={() => setEid(String(e.eventid))} style={{ cursor: "pointer", background: E && e.eventid === E.eventid ? "#0f3555" : "transparent" }}><td title={`${e.event_type}, ${e.country}`}>{e.event_name}</td><td>{fmtDate(e.from_date)}</td><td>{e.duration_days}</td><td>{e.n_affectedports || 0}</td></tr>)}</tbody></table></div></Card>
+          <tbody>{events.map((e) => <tr key={e.eventid} onClick={() => setEid(String(e.eventid))} style={{ cursor: "pointer", background: E && e.eventid === E.eventid ? "#0f3555" : "transparent" }}><td title={`${e.event_type}, ${e.country}`}>{e.event_name}</td><td>{fmtDay(e.from_date)}</td><td>{e.duration_days}</td><td>{e.n_affectedports || 0}</td></tr>)}</tbody></table></div></Card>
     </div>
-    {E ? <Card title={`Port calls around: ${E.event_name}`} note={`${E.event_type} in ${E.country}, ${fmtDate(E.from_date)} to ${fmtDate(E.to_date)}. Descriptive comparison of port calls at the ports PortWatch lists. Association, not impact: seasonality, holidays, other events and data gaps are not separated.`} q={qWinAll} h={160}>
+    {E ? <Card title={`Port calls around: ${E.event_name}`} note={`${E.event_type} in ${E.country}, ${fmtDay(E.from_date)} to ${fmtDay(E.to_date)}. Descriptive comparison of port calls at the ports PortWatch lists. Association, not impact: seasonality, holidays, other events and data gaps are not separated.`} q={qWinAll} h={160}>
       {win ? <>
         <div className="grid kpis" style={{ marginBottom: 8 }}>
           <Kpi label="Ports compared" value={fmtInt(win.event_port_pairs)} delta="Listed by PortWatch" />
-          <Kpi label="Calls per port-day during the event" value={win.calls_per_day_event == null ? "n/a" : win.calls_per_day_event.toFixed(2)} delta="Event window" />
+          <Kpi label="Calls per port-day during the event" value={fmtNum(win.calls_per_day_event, 2)} delta="Event window" />
           <Kpi label="Vs the same dates one year earlier" value={pctU(win.event_vs_prior_year)} delta={win.calls_per_day_prior_year == null ? "No full prior-year window" : `${win.calls_per_day_prior_year.toFixed(2)} calls per port-day then`} tone={tone(win.event_vs_prior_year)} />
           <Kpi label="Vs the 28 days before" value={pctU(win.event_vs_pre28)} delta={win.calls_per_day_pre28 == null ? "No 28-day pre-period" : `${win.calls_per_day_pre28.toFixed(2)} calls per port-day then`} tone={tone(win.event_vs_pre28)} />
         </div>
         <div className="scroll" style={{ maxHeight: 300 }}><table><thead><tr><th>Port</th><th>Country</th><th>During</th><th>Year before</th><th>Change</th><th>28 days before</th><th>Change</th></tr></thead>
-          <tbody>{(qWin.rows || []).map((r, i) => <tr key={i}><td>{r.port_name}</td><td>{r.port_country}</td><td>{r.calls_per_day_event == null ? "n/a" : r.calls_per_day_event.toFixed(2)}</td><td>{r.calls_per_day_prior_year == null ? "n/a" : r.calls_per_day_prior_year.toFixed(2)}</td><td className={tone(r.event_vs_prior_year)}>{pctU(r.event_vs_prior_year)}</td><td>{r.calls_per_day_pre28 == null ? "n/a" : r.calls_per_day_pre28.toFixed(2)}</td><td className={tone(r.event_vs_pre28)}>{pctU(r.event_vs_pre28)}</td></tr>)}</tbody></table></div>
+          <tbody>{(qWin.rows || []).map((r, i) => <tr key={i}><td>{r.port_name}</td><td>{r.port_country}</td><td>{fmtNum(r.calls_per_day_event, 2)}</td><td>{fmtNum(r.calls_per_day_prior_year, 2)}</td><td className={tone(r.event_vs_prior_year)}>{pctU(r.event_vs_prior_year)}</td><td>{fmtNum(r.calls_per_day_pre28, 2)}</td><td className={tone(r.event_vs_pre28)}>{pctU(r.event_vs_pre28)}</td></tr>)}</tbody></table></div>
         <p className="note" style={{ marginTop: 6 }}>Values are calls per port-day. Change = event rate over comparison rate minus 1. Ports without a full comparison window show n/a.</p></>
         : <p className="note">PortWatch lists no ports for this event, so there is nothing to compare with port activity.{(qChoke.rows || []).length ? ` It lists chokepoints instead: ${(qChoke.rows || []).map((r) => r.chokepoint_name).join(", ")}. See Chokepoint Monitoring.` : ""}</p>}
     </Card> : null}
     <section className="card" style={{ marginTop: 12, borderStyle: "dashed", borderColor: C.amber }}>
       <h3 style={{ color: C.amber }}>Statistical anomalies (NOT confirmed events)</h3>
-      <p className="note">Days when chokepoint transits were unusual versus the previous 28 days (|z| &gt;= 3, at least 3 transits and 20%). Computed by this project, separate from PortWatch's event list and never matched to it. A flag is not a disruption, and a fall in transits or port calls is not evidence of one.{year === "All years" ? "" : ` Showing ${year}.`}</p>
+      <p className="note">Days when chokepoint transits were unusual versus the previous 28 days (z-score of 3 or more, a difference of at least 3 transits and at least 20%). Computed by this project, separate from PortWatch's event list and never matched to it. A flag is not a disruption, and a fall in transits or port calls is not evidence of one.{year === "All years" ? "" : ` Showing ${year}.`}</p>
       {qAn.error ? <div className="err">Could not load: {String(qAn.error.message || qAn.error)}</div> : qAn.loading ? <Skel h={240} /> : <Chart spec={anSpec} data={qAn.rows || []} height={260} tip={tipAn} />}
     </section>
   </>);

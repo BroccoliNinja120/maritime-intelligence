@@ -31,3 +31,6 @@ Built locally: Port Intelligence and Supply Chain Disruptions dashboards (ports,
 
 ## Update (2026-12-14, later)
 v5 published (main@238b80d): health ok, 48/48 benchmarks pass against hosted data, live connector matches local. Local since v5: country bridge (D-031), UI pass 1 (D-032), benchmarks 49/49. v6 publish pending approval. Hosted browser check of all four dashboards still outstanding (Chrome extension not connected).
+
+## Update (2026-12-14, evening)
+v6 live (main@c21f7e4): health ok, 49/49 benchmarks pass on hosted data. Local, unpublished (v7): coordinated UI pass (D-033) + docs/ACCEPTANCE_CHECKLIST.md for the manual live check. Hosted browser check and non-admin check pending (user). Warm query latency on the e2-micro ~0.7 s.

@@ -2,7 +2,7 @@ const EV_COLORS = { "Tropical cyclone": "#5aa9ff", Flood: "#3fd0c9", Earthquake:
 const EV_TYPES = Object.keys(EV_COLORS);
 const tipYear = (r) => `${r.event_year}, ${r.event_type}\nConfirmed events: ${fmtInt(r.event_count)}`;
 const tipCty = (r) => `${r.country_label}\nEvents naming this country: ${fmtInt(r.event_count)}`;
-const tipEv = (r) => `${r.event_name}\n${r.event_type} in ${r.country}\n${fmtDate(r.from_date)} to ${fmtDate(r.to_date)} (${r.duration_days} days)\nPorts listed by PortWatch: ${fmtInt(r.n_affectedports || 0)}`;
+const tipEv = (r) => `${r.event_name}\n${r.event_type} in ${r.country}\n${fmtDay(r.from_date)} to ${fmtDay(r.to_date)} (${r.duration_days} days)\nPorts listed by PortWatch: ${fmtInt(r.n_affectedports || 0)}`;
 const tipAn = (r) => `${r.chokepoint_name}\nDays flagged: ${r.anomaly_days} (${r.low_days} low, ${r.high_days} high)\nTestable days: ${fmtInt(r.testable_days)}\nStatistical flags, not events`;
 const pctU = (x) => fmtPct(x);
 
@@ -43,13 +43,13 @@ function Body({ meta }) {
     <div className="bar"><Select label="Event type" value={etype} options={["All types", ...EV_TYPES]} onChange={(v) => { setType(v); setEid(""); }} />
       <Select label="Year" value={year} options={["All years", ...years]} onChange={(v) => { setYear(v); setEid(""); }} />
       <span className="chip">Source: PortWatch confirmed disruption events</span></div>
-    <p className="note">The newest event starts {fmtDate(k.latest_event_start)}, {bigGap} days before port data ends ({fmtDate(meta.port_data_end)}). A recent period with no listed events does not show that nothing happened. 44 of 132 events list no ports, so they cannot be compared with port activity.</p>
+    <p className="note">The newest event starts {fmtDay(k.latest_event_start)}, {bigGap} days before port data ends ({fmtDay(meta.port_data_end)}). A recent period with no listed events does not show that nothing happened. 44 of 132 events list no ports, so they cannot be compared with port activity.</p>
     <div className="grid kpis">
       <Kpi loading={qKpi.loading} label="Confirmed events" value={fmtInt(k.event_count)} delta={etype + ", " + year} />
       <Kpi loading={qPortsHit.loading} label="Distinct ports listed" value={fmtInt(ph.affected_ports)} delta="Ports named in these events" />
-      <Kpi loading={qKpi.loading} label="Average duration" value={k.avg_duration_days == null ? "n/a" : k.avg_duration_days.toFixed(1) + " days"} delta="Start to end, inclusive" />
+      <Kpi loading={qKpi.loading} label="Average duration" value={ok(k.avg_duration_days) ? fmtNum(k.avg_duration_days, 1) + " days" : "n/a"} delta="Start to end, inclusive" />
       <Kpi loading={qKpi.loading} label="Events with no ports listed" value={fmtInt(k.events_without_ports)} delta="Not comparable with port data" />
-      <Kpi loading={qKpi.loading} label="Latest event start" value={fmtDate(k.latest_event_start)} delta="In this selection" />
+      <Kpi loading={qKpi.loading} label="Latest event start" value={fmtDay(k.latest_event_start)} delta="In this selection" />
     </div>
     <div className="grid g2">
       <Card title="Confirmed events per year, by type" note="Counts of events published by PortWatch (all years, selected type)." q={qByYear} h={280}><Chart spec={yearSpec} data={byYear} height={280} tip={tipYear} /></Card>
@@ -59,24 +59,24 @@ function Body({ meta }) {
       <Card title="Where events were centred" note="Bubble size = number of ports PortWatch lists (events with none shown smallest). Colour = event type." q={qEvents} h={320}><Chart spec={mapSpec} data={evMap} aspect={0.62} tip={tipEv} /></Card>
       <Card title="Events" note="Newest first. Click a row to see port activity around it." q={qEvents} h={320}>
         <div className="scroll" style={{ maxHeight: 380 }}><table><thead><tr><th>Event</th><th>Start</th><th>Days</th><th>Ports</th></tr></thead>
-          <tbody>{events.map((e) => <tr key={e.eventid} onClick={() => setEid(String(e.eventid))} style={{ cursor: "pointer", background: E && e.eventid === E.eventid ? "#0f3555" : "transparent" }}><td title={`${e.event_type}, ${e.country}`}>{e.event_name}</td><td>{fmtDate(e.from_date)}</td><td>{e.duration_days}</td><td>{e.n_affectedports || 0}</td></tr>)}</tbody></table></div></Card>
+          <tbody>{events.map((e) => <tr key={e.eventid} onClick={() => setEid(String(e.eventid))} style={{ cursor: "pointer", background: E && e.eventid === E.eventid ? "#0f3555" : "transparent" }}><td title={`${e.event_type}, ${e.country}`}>{e.event_name}</td><td>{fmtDay(e.from_date)}</td><td>{e.duration_days}</td><td>{e.n_affectedports || 0}</td></tr>)}</tbody></table></div></Card>
     </div>
-    {E ? <Card title={`Port calls around: ${E.event_name}`} note={`${E.event_type} in ${E.country}, ${fmtDate(E.from_date)} to ${fmtDate(E.to_date)}. Descriptive comparison of port calls at the ports PortWatch lists. Association, not impact: seasonality, holidays, other events and data gaps are not separated.`} q={qWinAll} h={160}>
+    {E ? <Card title={`Port calls around: ${E.event_name}`} note={`${E.event_type} in ${E.country}, ${fmtDay(E.from_date)} to ${fmtDay(E.to_date)}. Descriptive comparison of port calls at the ports PortWatch lists. Association, not impact: seasonality, holidays, other events and data gaps are not separated.`} q={qWinAll} h={160}>
       {win ? <>
         <div className="grid kpis" style={{ marginBottom: 8 }}>
           <Kpi label="Ports compared" value={fmtInt(win.event_port_pairs)} delta="Listed by PortWatch" />
-          <Kpi label="Calls per port-day during the event" value={win.calls_per_day_event == null ? "n/a" : win.calls_per_day_event.toFixed(2)} delta="Event window" />
+          <Kpi label="Calls per port-day during the event" value={fmtNum(win.calls_per_day_event, 2)} delta="Event window" />
           <Kpi label="Vs the same dates one year earlier" value={pctU(win.event_vs_prior_year)} delta={win.calls_per_day_prior_year == null ? "No full prior-year window" : `${win.calls_per_day_prior_year.toFixed(2)} calls per port-day then`} tone={tone(win.event_vs_prior_year)} />
           <Kpi label="Vs the 28 days before" value={pctU(win.event_vs_pre28)} delta={win.calls_per_day_pre28 == null ? "No 28-day pre-period" : `${win.calls_per_day_pre28.toFixed(2)} calls per port-day then`} tone={tone(win.event_vs_pre28)} />
         </div>
         <div className="scroll" style={{ maxHeight: 300 }}><table><thead><tr><th>Port</th><th>Country</th><th>During</th><th>Year before</th><th>Change</th><th>28 days before</th><th>Change</th></tr></thead>
-          <tbody>{(qWin.rows || []).map((r, i) => <tr key={i}><td>{r.port_name}</td><td>{r.port_country}</td><td>{r.calls_per_day_event == null ? "n/a" : r.calls_per_day_event.toFixed(2)}</td><td>{r.calls_per_day_prior_year == null ? "n/a" : r.calls_per_day_prior_year.toFixed(2)}</td><td className={tone(r.event_vs_prior_year)}>{pctU(r.event_vs_prior_year)}</td><td>{r.calls_per_day_pre28 == null ? "n/a" : r.calls_per_day_pre28.toFixed(2)}</td><td className={tone(r.event_vs_pre28)}>{pctU(r.event_vs_pre28)}</td></tr>)}</tbody></table></div>
+          <tbody>{(qWin.rows || []).map((r, i) => <tr key={i}><td>{r.port_name}</td><td>{r.port_country}</td><td>{fmtNum(r.calls_per_day_event, 2)}</td><td>{fmtNum(r.calls_per_day_prior_year, 2)}</td><td className={tone(r.event_vs_prior_year)}>{pctU(r.event_vs_prior_year)}</td><td>{fmtNum(r.calls_per_day_pre28, 2)}</td><td className={tone(r.event_vs_pre28)}>{pctU(r.event_vs_pre28)}</td></tr>)}</tbody></table></div>
         <p className="note" style={{ marginTop: 6 }}>Values are calls per port-day. Change = event rate over comparison rate minus 1. Ports without a full comparison window show n/a.</p></>
         : <p className="note">PortWatch lists no ports for this event, so there is nothing to compare with port activity.{(qChoke.rows || []).length ? ` It lists chokepoints instead: ${(qChoke.rows || []).map((r) => r.chokepoint_name).join(", ")}. See Chokepoint Monitoring.` : ""}</p>}
     </Card> : null}
     <section className="card" style={{ marginTop: 12, borderStyle: "dashed", borderColor: C.amber }}>
       <h3 style={{ color: C.amber }}>Statistical anomalies (NOT confirmed events)</h3>
-      <p className="note">Days when chokepoint transits were unusual versus the previous 28 days (|z| &gt;= 3, at least 3 transits and 20%). Computed by this project, separate from PortWatch's event list and never matched to it. A flag is not a disruption, and a fall in transits or port calls is not evidence of one.{year === "All years" ? "" : ` Showing ${year}.`}</p>
+      <p className="note">Days when chokepoint transits were unusual versus the previous 28 days (z-score of 3 or more, a difference of at least 3 transits and at least 20%). Computed by this project, separate from PortWatch's event list and never matched to it. A flag is not a disruption, and a fall in transits or port calls is not evidence of one.{year === "All years" ? "" : ` Showing ${year}.`}</p>
       {qAn.error ? <div className="err">Could not load: {String(qAn.error.message || qAn.error)}</div> : qAn.loading ? <Skel h={240} /> : <Chart spec={anSpec} data={qAn.rows || []} height={260} tip={tipAn} />}
     </section>
   </>);

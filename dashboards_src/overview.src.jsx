@@ -1,7 +1,7 @@
 const HOVER_TREND = { x: { field: "period_start", type: "temporal" }, y: { field: "index_2019", type: "quantitative" } };
 const HOVER_REG = { x: { field: "period_start", type: "temporal" }, y: { field: "calls_yoy_pct", type: "quantitative" } };
-const mon = (d) => fmtDate(d).slice(0, 7);
-const tipTrend = (r) => `${mon(r.period_start)}\nPort calls (core ports): ${fmtInt(r.calls_core)}\nIndex (2019 = 100): ${r.index_2019 == null ? "n/a" : r.index_2019.toFixed(1)}\nYear on year: ${fmtPct(r.calls_yoy_pct)}`;
+const mon = fmtMonth;
+const tipTrend = (r) => `${mon(r.period_start)}\nPort calls (core ports): ${fmtInt(r.calls_core)}\nIndex (2019 = 100): ${fmtNum(r.index_2019, 1)}\nYear on year: ${fmtPct(r.calls_yoy_pct)}`;
 const tipHeat = (r) => `${r.month} ${r.year}\nPort calls (core ports): ${fmtInt(r.calls_core)}\nYear on year: ${fmtPct(r.calls_yoy_pct)}`;
 const tipReg = (r) => `${r.region}, ${mon(r.period_start)}\nPort calls (core ports): ${fmtInt(r.calls_core)}\nYear on year: ${fmtPct(r.calls_yoy_pct)}`;
 const tipVes = (r) => `${r.type}, ${mon(r.period_start)}\nPort calls (core ports): ${fmtInt(r.calls)}`;
@@ -26,7 +26,7 @@ function Body({ meta }) {
   const ttm = tr.length >= 24 ? sum(tr.slice(-12)) / sum(tr.slice(-24, -12)) - 1 : null;
   const heat = useMemo(() => tr.filter((r) => Number.isFinite(r.calls_yoy_pct)).map((r) => { const d = fmtDate(r.period_start); return { year: d.slice(0, 4), month: MONTHS[+d.slice(5, 7) - 1], calls_core: r.calls_core, calls_yoy_pct: r.calls_yoy_pct }; }), [qTrend.rows]);
   const trendData = useMemo(() => tr.map((r) => ({ ...r, period_start: fmtDate(r.period_start) })), [qTrend.rows]);
-  const regData = useMemo(() => (qReg.rows || []).filter((r) => r.calls_yoy_pct != null).map((r) => ({ ...r, period_start: fmtDate(r.period_start) })), [qReg.rows]);
+  const regData = useMemo(() => (qReg.rows || []).filter((r) => ok(r.calls_yoy_pct)).map((r) => ({ ...r, period_start: fmtDate(r.period_start) })), [qReg.rows]);
   const vesData = useMemo(() => (qVes.rows || []).map((r) => ({ period_start: fmtDate(r.period_start), type: { container: "Container", dry_bulk: "Dry bulk", general_cargo: "General cargo", roro: "Ro-Ro", tanker: "Tanker" }[r.vessel_type] || r.vessel_type, calls: r.calls_by_type })), [qVes.rows]);
   const ctyData = useMemo(() => (qCty.rows || []).map((r) => ({ ...r, tonnes_m: r.est_trade_tonnes / 1e6 })), [qCty.rows]);
 
@@ -51,10 +51,10 @@ function Body({ meta }) {
   return (<>
     <div className="bar"><Select label="Region" value={region} options={REGIONS} onChange={setRegion} /><span className="chip">Growth figures use the fixed set of <b>core ports</b></span></div>
     <div className="grid kpis">
-      <Kpi loading={qTrend.loading} label={`Port calls, ${lastM.slice(0, 7)} (core ports)`} value={last ? fmtInt(last.calls_core) : "n/a"} delta={last ? fmtPct(last.calls_yoy_pct) + " vs same month last year" : ""} tone={last ? tone(last.calls_yoy_pct) : ""} />
+      <Kpi loading={qTrend.loading} label={`Port calls, ${fmtMonth(lastM)} (core ports)`} value={last ? fmtInt(last.calls_core) : "n/a"} delta={last ? dlt(last.calls_yoy_pct, "vs same month last year") : ""} tone={last ? tone(last.calls_yoy_pct) : ""} />
       <Kpi loading={qTrend.loading} label="Last 12 months vs the 12 before" value={ttm == null ? "n/a" : fmtPct(ttm)} delta="Port calls, core ports" />
-      <Kpi loading={qTrend.loading} label="Index vs 2019 average" value={last && last.index_2019 != null ? last.index_2019.toFixed(0) : "n/a"} delta="2019 monthly average = 100" />
-      <Kpi loading={qTrend.loading} label="Estimated trade tonnes (core ports)" value={last ? fmtBig(last.trade_core) : "n/a"} delta={last ? fmtPct(last.trade_yoy_pct) + " vs last year" : ""} tone={last ? tone(last.trade_yoy_pct) : ""} note="Imports + exports, modelled estimate" />
+      <Kpi loading={qTrend.loading} label="Index vs 2019 average" value={last ? fmtNum(last.index_2019, 0) : "n/a"} delta="2019 monthly average = 100" />
+      <Kpi loading={qTrend.loading} label="Estimated trade tonnes (core ports)" value={last ? fmtBig(last.trade_core) : "n/a"} delta={last ? dlt(last.trade_yoy_pct, "vs last year") : ""} tone={last ? tone(last.trade_yoy_pct) : ""} note="Imports + exports, modelled estimate" />
     </div>
     <div className="grid g2">
       <Card title="Port calls indexed to 2019" note="Core ports, complete months. Dashed line = 2019 monthly average. Describes level, not cause." q={qTrend} h={300}><Chart spec={trendSpec} data={trendData} height={300} tip={tipTrend} hover={HOVER_TREND} /></Card>

@@ -3,7 +3,9 @@ const LAND = /*LAND*/null/*END*/;
 const C = { bg: "#06121f", card: "#0b2036", border: "#17405f", text: "#e6f1fb", muted: "#a8c3d9", teal: "#3fd0c9",
   blue: "#5aa9ff", amber: "#f2a65a", grid: "#14324d", sea: "#081a2c", land: "#15385a" };
 const TYPE_COLORS = { Container: "#3fd0c9", "Dry bulk": "#5aa9ff", "General cargo": "#b78cf5", "Ro-Ro": "#f2a65a", Tanker: "#e8d36a" };
+const DASH = ["Global Maritime Overview", "Chokepoint Monitoring", "Port Intelligence", "Supply Chain Disruptions"];
 const CSS = `
+.mi .navhint{font-size:12px;color:${C.muted};margin:0 0 10px}.mi .navhint b{color:${C.text}}
 .mi{background:${C.bg};color:${C.text};font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 18px 28px;min-height:100vh;box-sizing:border-box}
 .mi *{box-sizing:border-box}
 .mi h1{font-size:24px;margin:0;letter-spacing:.2px}
@@ -39,10 +41,18 @@ const CSS = `
 .mi code{background:#0a2a45;padding:1px 5px;border-radius:4px;font-size:11px}
 @media (max-width:560px){.mi{padding:12px 10px}.mi h1{font-size:19px}.mi .kpi .val{font-size:22px}}
 `;
-const fmtInt = (n) => (n == null || isNaN(n)) ? "n/a" : Math.round(Number(n)).toLocaleString("en-US");
-const fmtBig = (n) => { if (n == null || isNaN(n)) return "n/a"; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(2) + " bn" : a >= 1e6 ? (n / 1e6).toFixed(1) + " m" : fmtInt(n); };
-const fmtPct = (x) => (x == null || isNaN(x)) ? "n/a" : (x >= 0 ? "+" : "\u2212") + Math.abs(x * 100).toFixed(1) + "%";
+const ok = (x) => typeof x === "number" && Number.isFinite(x);
+const fmtInt = (n) => ok(n) ? Math.round(n).toLocaleString("en-US") : "n/a";
+const fmtBig = (n) => { if (!ok(n)) return "n/a"; const a = Math.abs(n); return a >= 1e9 ? (n / 1e9).toFixed(2) + " bn" : a >= 1e6 ? (n / 1e6).toFixed(1) + " m" : fmtInt(n); };
+const fmtPct = (x) => ok(x) ? (x >= 0 ? "+" : "\u2212") + Math.abs(x * 100).toFixed(1) + "%" : "n/a";
+const fmtNum = (x, d = 1) => ok(x) ? x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "n/a";
 const fmtDate = (d) => d ? String(d).slice(0, 10) : "n/a";
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const fmtMonth = (d) => { const t = fmtDate(d); return t === "n/a" ? t : MON[+t.slice(5, 7) - 1] + " " + t.slice(0, 4); };
+const fmtMonthShort = (d) => { const t = fmtDate(d); return t === "n/a" ? t : MON[+t.slice(5, 7) - 1] + " " + t.slice(2, 4); };
+const fmtDay = (d) => { const t = fmtDate(d); return t === "n/a" ? t : +t.slice(8, 10) + " " + MON[+t.slice(5, 7) - 1] + " " + t.slice(0, 4); };
+// KPI sub-line for a change: signed % plus the comparison, or a plain statement when no comparison exists
+const dlt = (x, what, none = "No comparison available") => ok(x) ? fmtPct(x) + " " + what : none;
 const sq = (s) => String(s).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
 const ymd = (d) => d.toISOString().slice(0, 10);
 const addDays = (s, n) => { const d = new Date(String(s).slice(0, 10) + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return ymd(d); };
@@ -66,7 +76,7 @@ function Kpi({ label, value, delta, tone, note, loading }) {
     {loading ? <Skel h={34} /> : <div className="val">{value}</div>}
     <div className={"dl " + (tone || "")}>{loading ? " " : delta}</div>{note ? <div className="note" style={{ margin: 0 }}>{note}</div> : null}</div>);
 }
-const tone = (x) => x == null ? "" : x >= 0 ? "up" : "down";
+const tone = (x) => !ok(x) ? "" : x >= 0 ? "up" : "down";
 const mkType = (m) => (typeof m === "string" ? m : m && m.type);
 // Vega-Lite tooltips need a handler the dashboard runtime does not install, so each mark carries its text in aria-label
 // (via the `description` channel) and Chart shows it in its own tooltip box. `tip(row)` builds the text; `hover` adds an
@@ -84,8 +94,11 @@ function Chart({ spec, data, height = 260, aspect, tip, hover }) {
     if (typeof ResizeObserver === "undefined") return; const ro = new ResizeObserver((e) => setW(Math.max(220, Math.floor(e[0].contentRect.width)))); ro.observe(el); return () => ro.disconnect(); }, []);
   const isMap = !!(spec.projection && spec.projection.auto);
   const W = Math.max(160, w - (isMap ? 16 : 100)), H = aspect ? Math.max(180, Math.round(W * aspect)) : height;
-  const rows = useMemo(() => (tip && data ? data.map((r) => ({ ...r, _tip: tip(r) })) : data), [data, tip]);
-  const base = useMemo(() => (tip ? decorate(spec, hover) : spec), [spec, tip, hover]);
+  const clean = (r) => { const o = {}; for (const k in r) o[k] = typeof r[k] === "number" && !Number.isFinite(r[k]) ? null : r[k]; return o; };
+  const rows = useMemo(() => (data ? data.map((r) => (tip ? { ...clean(r), _tip: tip(clean(r)) } : clean(r))) : data), [data, tip]);
+  const narrow0 = w < 430;
+  const spec1 = useMemo(() => (narrow0 && spec.layer ? { ...spec, layer: spec.layer.filter((l) => mkType(l.mark) !== "text") } : spec), [spec, narrow0]);
+  const base = useMemo(() => (tip ? decorate(spec1, hover) : spec1), [spec1, tip, hover]);
   const my = (d) => Math.log(Math.tan(Math.PI / 4 + (Math.max(-80, Math.min(80, d)) * Math.PI / 360)));
   const projFor = () => { const bb = spec.projection.bbox; if (!bb) return { type: "equalEarth", scale: Math.min(W / 5.45, H / 2.75), translate: [W / 2, H / 2] };
     const x0 = bb[0] - 1.5, x1 = bb[2] + 1.5, y0 = bb[1] - 1.5, y1 = bb[3] + 1.5; const xr = (x1 - x0) * Math.PI / 180, yr = Math.abs(my(y1) - my(y0));
@@ -93,7 +106,7 @@ function Chart({ spec, data, height = 260, aspect, tip, hover }) {
   const narrow = w < 430;
   const sp = isMap ? { ...base, projection: projFor() } : base;
   const full = useMemo(() => ({ background: "transparent", autosize: { type: "pad", contains: "padding" }, padding: isMap ? { left: 6, right: 8, top: 4, bottom: narrow ? 70 : 44 } : { left: 46, right: 24, top: 8, bottom: narrow ? 64 : 40 }, ...sp, width: W, height: H,
-    config: { view: { stroke: null }, axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 12, titleFontSize: 12, titlePadding: 8 },
+    config: { view: { stroke: null }, axisX: { labelFlush: true, labelOverlap: true, labelFlushOffset: 2 }, axis: { labelColor: C.muted, titleColor: C.muted, gridColor: C.grid, domainColor: C.border, tickColor: C.border, labelFontSize: 12, titleFontSize: 12, titlePadding: 8 },
       legend: { labelColor: C.muted, titleColor: C.muted, labelFontSize: 12, titleFontSize: 12, labelLimit: 170, ...(narrow ? { columns: 1 } : {}) }, title: { color: C.text } } }), [sp, W, H, narrow]);
   const onMove = (e) => { const t = e.target && e.target.closest ? e.target.closest("[aria-label]") : null; const txt = t && t.getAttribute("aria-label");
     if (!txt || txt.indexOf("\n") < 0 && txt.length < 3) { if (tp) setTp(null); return; }
@@ -120,11 +133,12 @@ function worldSpec({ bbox, sizeField, sizeTitle, colorField, colorTitle, colorSc
 function Shell({ title, subtitle, meta, children, defs, prompts, source }) {
   return (<div className="mi"><style>{CSS}</style>
     <h1>{title}</h1><p className="sub">{subtitle}</p>
+    <p className="navhint" aria-label="Dashboards">{DASH.map((d, i) => <span key={d}>{i ? " \u00b7 " : ""}{d === title ? <b>{d}</b> : d}</span>)} <span style={{ opacity: .75 }}>(switch with the menu at the top left)</span></p>
     <div className="bar">{meta ? <>
-      <span className="chip">Port data through <b>{fmtDate(meta.port_data_end)}</b></span>
-      <span className="chip">Last complete month <b>{fmtDate(meta.last_complete_month).slice(0, 7)}</b></span>
-      <span className="chip">Chokepoints through <b>{fmtDate(meta.chokepoint_data_end)}</b></span>
-      <span className="chip">Extracted <b>{fmtDate(meta.extracted_utc)}</b></span></> : <span className="chip">Checking data freshness...</span>}</div>
+      <span className="chip">Port data through <b>{fmtDay(meta.port_data_end)}</b></span>
+      <span className="chip">Last complete month <b>{fmtMonth(meta.last_complete_month)}</b></span>
+      <span className="chip">Chokepoints through <b>{fmtDay(meta.chokepoint_data_end)}</b></span>
+      <span className="chip">Extracted <b>{fmtDay(meta.extracted_utc)}</b></span></> : <span className="chip">Checking data freshness...</span>}</div>
     {children}
     <details><summary>Definitions and how to read this page</summary><div>{defs}</div></details>
     <div className="claude"><b style={{ color: C.text }}>Explore in Claude.</b> Connect <code>https://maritime-intelligence.duckdns.org/mcp</code> as a custom connector, then ask about {source}. Try: {prompts.map((p, i) => <span key={i}>{i ? " • " : ""}“{p}”</span>)}</div>

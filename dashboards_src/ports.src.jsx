@@ -1,12 +1,12 @@
 const VT_LABEL = { container: "Container", dry_bulk: "Dry bulk", general_cargo: "General cargo", roro: "Ro-Ro", tanker: "Tanker" };
-const mo = (d) => fmtDate(d).slice(0, 7);
+const mo = fmtMonth;
 const HOVER_CALLS = { x: { field: "period_start", type: "temporal" }, y: { field: "calls", type: "quantitative" } };
 const HOVER_TON = { x: { field: "period_start", type: "temporal" }, y: { field: "tonnes_m", type: "quantitative" } };
 const HOVER_WK = { x: { field: "period_start", type: "temporal" }, y: { field: "calls", type: "quantitative" } };
-const tipCalls = (r) => `${mo(r.period_start)}\nPort calls: ${fmtInt(r.calls)}\nYear on year: ${fmtPct(r.calls_yoy_pct)}\nIndex (2019 = 100): ${r.index_2019 == null ? "n/a" : r.index_2019.toFixed(1)}`;
+const tipCalls = (r) => `${mo(r.period_start)}\nPort calls: ${fmtInt(r.calls)}\nYear on year: ${fmtPct(r.calls_yoy_pct)}\nIndex (2019 = 100): ${fmtNum(r.index_2019, 1)}`;
 const tipTon = (r) => `${mo(r.period_start)}\n${r.flow}: ${fmtBig(r.tonnes_m * 1e6)} tonnes (estimated)`;
 const tipVes = (r) => `${r.type}\nPort calls (12 months): ${fmtInt(r.calls)}\nShare of calls: ${(r.share * 100).toFixed(1)}%\nEstimated tonnes: ${fmtBig(r.tonnes)}`;
-const tipWk = (r) => `Week of ${fmtDate(r.period_start)}\nPort calls: ${fmtInt(r.calls)}\nVs same week last year: ${fmtPct(r.yoy_calls)}`;
+const tipWk = (r) => `Week of ${fmtDay(r.period_start)}\nPort calls: ${fmtInt(r.calls)}\nVs same week last year: ${fmtPct(r.yoy_calls)}`;
 const tipPeer = (r) => `${r.port_name}\nEst. trade tonnes (12 months): ${fmtBig(r.tonnes_now)}\nPort calls (12 months): ${fmtInt(r.calls_now)}\n${r.sel ? "Selected port" : "Other port in the country"}`;
 const yoyOf = (a, b) => (b ? a / b - 1 : null);
 
@@ -63,14 +63,14 @@ function PortBody({ meta, country, setCountry, setPid, qCty, ports, X, cur, last
     <div className="bar"><Select label="Country" value={country} options={(qCty.rows || []).map((r) => r.country)} onChange={setCountry} />
       <label>Port<select value={X} onChange={(e) => setPid(e.target.value)} aria-label="Port">{ports.map((p) => <option key={p.portid} value={p.portid}>{p.port_name}</option>)}</select></label>
       {info ? <><span className="chip">{info.region}</span><span className="chip">Top industry <b>{info.top_industry || "Unclassified"}</b></span>
-        <span className="chip">{info.is_core_port ? "Core port (reporting since before Apr 2019)" : <>Reporting began <b>{fmtDate(info.first_call_date)}</b></>}</span></> : null}</div>
+        <span className="chip">{info.is_core_port ? "Core port (reporting since before Apr 2019)" : <>Reporting began <b>{fmtDay(info.first_call_date)}</b></>}</span></> : null}</div>
     {late ? <p className="note" style={{ color: C.amber }}>This port started reporting after March 2019, so 2019 comparisons are not available and early year-on-year values are missing.</p> : null}
     <div className="grid kpis">
-      <Kpi loading={!cur} label="Port calls, last 12 months" value={fmtInt(sel.calls_now)} delta={fmtPct(yoyOf(sel.calls_now, sel.calls_prev)) + " vs the 12 before"} tone={tone(yoyOf(sel.calls_now, sel.calls_prev))} />
-      <Kpi loading={!cur} label="Estimated trade tonnes, last 12 months" value={fmtBig(sel.tonnes_now)} delta={fmtPct(yoyOf(sel.tonnes_now, sel.tonnes_prev)) + " vs the 12 before"} tone={tone(yoyOf(sel.tonnes_now, sel.tonnes_prev))} note="Imports + exports, modelled estimate" />
+      <Kpi loading={!cur} label="Port calls, last 12 months" value={fmtInt(sel.calls_now)} delta={dlt(yoyOf(sel.calls_now, sel.calls_prev), "vs the 12 before")} tone={tone(yoyOf(sel.calls_now, sel.calls_prev))} />
+      <Kpi loading={!cur} label="Estimated trade tonnes, last 12 months" value={fmtBig(sel.tonnes_now)} delta={dlt(yoyOf(sel.tonnes_now, sel.tonnes_prev), "vs the 12 before")} tone={tone(yoyOf(sel.tonnes_now, sel.tonnes_prev))} note="Imports + exports, modelled estimate" />
       <Kpi loading={qVes.loading} label="Estimated import share of tonnes" value={impShare == null ? "n/a" : (impShare * 100).toFixed(0) + "%"} delta={impShare == null ? "" : `${(100 - impShare * 100).toFixed(0)}% exports`} note="Last 12 months" />
       <Kpi loading={qRankW.loading || qRankC.loading} label="Rank by estimated tonnes" value={rankC ? "#" + rankC.rank_country : "n/a"} delta={rankW ? `in ${country}; #${rankW.rank_world} worldwide` : `in ${country}`} />
-      <Kpi loading={qMon.loading} label="Index vs 2019 average (calls)" value={has2019 && lastRow.index_2019 != null ? lastRow.index_2019.toFixed(0) : "n/a"} delta={has2019 ? `${mo(lastRow.period_start)}; 2019 monthly average = 100` : "No full 2019 baseline"} />
+      <Kpi loading={qMon.loading} label="Index vs 2019 average (calls)" value={has2019 ? fmtNum(lastRow.index_2019, 0) : "n/a"} delta={has2019 ? `${mo(lastRow.period_start)}; 2019 monthly average = 100` : "No full 2019 baseline"} />
     </div>
     <div className="grid g2">
       <Card title="Monthly port calls" note="Complete months. Dashed amber line = this port's 2019 monthly average (when it reported in 2019)." q={qMon} h={280}><Chart spec={callSpec} data={mon} height={280} tip={tipCalls} hover={HOVER_CALLS} /></Card>
