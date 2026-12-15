@@ -67,7 +67,7 @@ function PortBody({ meta, country, setCountry, setPid, qCty, ports, X, cur, last
   const impShare = imp + exp > 0 ? imp / (imp + exp) : null;
   return (<>
     <div className="bar"><Select label="Country" value={country} options={(qCty.rows || []).map((r) => r.country)} onChange={setCountry} />
-      <label>Port<select value={X} onChange={(e) => setPid(e.target.value)} aria-label="Port">{ports.map((p) => <option key={p.portid} value={p.portid}>{p.port_name}</option>)}</select></label>
+      <label>Port<select id="mi-port" name="port" value={X} onChange={(e) => setPid(e.target.value)} aria-label="Port">{ports.map((p) => <option key={p.portid} value={p.portid}>{p.port_name}</option>)}</select></label>
       {info ? <><span className="chip">{info.region}</span><span className="chip">Top industry <b>{info.top_industry || "Unclassified"}</b></span>
         <span className="chip">{info.is_core_port ? "Core port (reporting since before Apr 2019)" : <>Reporting began <b>{fmtDay(info.first_call_date)}</b></>}</span></> : null}</div>
     {late ? <p className="note" style={{ color: C.amber }}>This port started reporting after March 2019, so 2019 comparisons are not available and early year-on-year values are missing.</p> : null}

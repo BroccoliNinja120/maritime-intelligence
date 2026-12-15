@@ -145,9 +145,11 @@ function Chart({ spec, data, height = 260, aspect, tip, hover, maxH = 440 }) {
   const H = aspect ? Math.min(maxH, Math.max(200, Math.round(W * aspect))) : height;
   const totalH = H + pad.top + pad.bottom;
   // Every temporal x axis gets explicit label settings (not only config), so host theme defaults cannot hide the labels.
+  // layered charts: every layer must share ONE x-axis format (Vega warns on conflicting axis properties), so reuse any explicit format found in the spec
+  const xFmt = (n) => { if (!n || typeof n !== "object") return null; const a = n.encoding && n.encoding.x && n.encoding.x.axis; if (a && a.format) return a.format; for (const l of n.layer || []) { const r = xFmt(l); if (r) return r; } return null; };
   const tcountX = Math.min(12, Math.max(3, Math.floor((w - 100) / 62)));
   const specT = useMemo(() => { const walk = (n) => { if (Array.isArray(n)) return n.map(walk); if (!n || typeof n !== "object") return n; const o = {}; for (const k in n) o[k] = walk(n[k]);
-      if (o.encoding && o.encoding.x && o.encoding.x.type === "temporal" && o.encoding.x.axis !== null) o.encoding = { ...o.encoding, x: { ...o.encoding.x, axis: { labels: true, ticks: true, format: "%b %Y", tickCount: tcountX, labelOverlap: true, labelAngle: 0, labelPadding: 4, ...(o.encoding.x.axis || {}) } } };
+      if (o.encoding && o.encoding.x && o.encoding.x.type === "temporal" && o.encoding.x.axis !== null) o.encoding = { ...o.encoding, x: { ...o.encoding.x, axis: { labels: true, ticks: true, format: xFmt(specL) || "%b %Y", tickCount: tcountX, labelOverlap: true, labelAngle: 0, labelPadding: 4, ...(o.encoding.x.axis || {}) } } };
       if (isMap && o.legend && typeof o.legend === "object" && o.legend.columns >= 4) o.legend = { ...o.legend, columns: w >= 900 ? 6 : w >= 480 ? 5 : 4 };
       return o; }; return walk(specL); }, [specL, tcountX, isMap, w >= 900, w >= 480]);
   const base = useMemo(() => (tip ? decorate(specT, hover) : specT), [specT, tip, hover]);
@@ -191,7 +193,7 @@ function rankSpec({ cat, val, rows = [], valTitle, left = 150, color = C.teal, b
     { transform: [{ filter: `datum.${val} > ${max * 0.78}` }], mark: { type: "text", align: "right", dx: -4, fontSize: 11, fontWeight: 600, color: "#04101c" }, encoding: { text: { field: "lbl", type: "nominal" } } }] };
 }
 function Select({ label, value, options, onChange }) {
-  return (<label>{label}<select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{options.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>);
+  return (<label>{label}<select id={"mi-" + String(label).toLowerCase().replace(/[^a-z0-9]+/g, "-")} name={String(label).toLowerCase().replace(/[^a-z0-9]+/g, "_")} value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>{options.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>);
 }
 // world map: coastline + bubbles; size legend always shown
 function worldSpec({ colorColumns = 3, bbox, labelField, sizeField, sizeTitle, colorField, colorTitle, colorScale, tooltip, sizeRange = [10, 700], nameField }) {
