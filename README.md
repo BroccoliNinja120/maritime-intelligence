@@ -4,7 +4,7 @@
 
 Gonzaga MSBA final project, Option 1 ("Build Something That Works for You"): a self-hosted [Malloyyo](https://github.com/malloydata/malloyyo) server on Google Cloud, serving a [Malloy](https://www.malloydata.dev/) semantic model over IMF PortWatch data.
 
-> **Status (v13, commit `3669520`, feature freeze):** deployed and passing all automated checks. Manual acceptance testing by the project admin is complete. Evaluation by real users is **ongoing and not complete**. See [Testing](#testing-what-has-and-has-not-been-verified).
+> **Status (v13, feature freeze; deployed as commit `3669520`, which is `7288faf` after the history cleanup described in [docs/HISTORY_CLEANUP_PROPOSAL.md](docs/HISTORY_CLEANUP_PROPOSAL.md)):** deployed and passing all automated checks. Manual acceptance testing by the project admin is complete. Evaluation by real users is **ongoing and not complete**. See [Testing](#testing-what-has-and-has-not-been-verified).
 
 | | |
 |---|---|

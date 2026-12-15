@@ -1,6 +1,6 @@
 # Proposal: cleaning git history before public release (NOT APPLIED)
 
-Status: **proposal only. No history has been rewritten, no force push has been made, and the repository is still private.** Applying any option below needs explicit approval from the project owner.
+Status: **Option B was approved, applied and force-pushed to the private GitHub repository. The repository is still private.** Making it public needs separate explicit approval.
 
 ## What the current history contains (found by the pre-submission review)
 
@@ -47,3 +47,11 @@ The current tree no longer contains these items except the author metadata (the 
 ## Future commits (independent of the rewrite)
 
 Set `git config user.email "<noreply address>"` in this repository once the address is confirmed. This is **not yet configured**; until it is, new commits still carry the personal address.
+
+
+## Result of the rewrite (Option B)
+
+- Removed from all commits: `ASSIGNMENT_REQUIREMENTS.md`. Redacted in all commits: the billing account identifier, a test-user id prefix, a personal first name, and machine-specific user paths in `CLAUDE.md`. Author and committer email replaced by the GitHub noreply address. Commit messages, dates, author names and topology are unchanged (50 commits before and after, plus one documentation commit).
+- **Original deployed v13 `3669520` corresponds to rewritten `7288faf`.** All 40 application files (model, dashboards and their sources, scripts, tests, assets, `malloy-config.json`) are byte-identical; the commits differ only in documentation files touched by the redactions and the removed assignment file. The archive deployed on the server was compared file by file with the original v13 tree and matched exactly.
+- The 8 rollback tags `rollback-live-v2 … v12` were rewritten to the corresponding commits (each verified against the original). Old SHAs quoted in older documentation text no longer resolve in the rewritten repository; use the rollback tags or this equivalence. The complete old-to-new mapping and a backup bundle are kept privately outside the repository.
+- The live deployment was not touched. Its stored record still shows the pre-rewrite hash (`3669520`); a future publish would record the new hash.
