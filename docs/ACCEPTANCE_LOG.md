@@ -303,3 +303,10 @@ Option B approved and applied (private repository only; still private). Assignme
 - **Live platform after release:** health ok; MCP endpoint answers 401 with the OAuth challenge and discovery metadata; v13 not redeployed; open admission policy unchanged and still temporary.
 - **Not verified:** the README's Claude menu wording was checked against Anthropic's help pages but not clicked through; GitHub secret scanning / push protection status requires the repository admin page.
 - **Release status:** repository public; live application v13 unchanged; real-user evaluation still ongoing.
+
+### GitHub security settings and phase status (2026-12-15) [manual, repository admin]
+- **Verified manually by the admin in the GitHub repository settings:** Secret Protection (secret scanning) is enabled; push protection is enabled; no additional AI-based scanning features are required. These settings were not independently checked by the assistant (they need repository admin access).
+- **Status: repository security and public release phase COMPLETE.** Public repository: https://github.com/BroccoliNinja120/maritime-intelligence (sanitised history, 8 rollback tags, MIT licence, IMF data terms in DATA_LICENSE.md). Archive repository private and retained, with the private backup.
+- **Retained limitations (unchanged):** no per-user rate limiting; small e2-micro VM (about 1 GB RAM, swap in use, CPU bursts above 100%); temporary open admission policy, to be reviewed after academic evaluation; Google OAuth in Testing mode, so not every external account is guaranteed to sign in; estimated PortWatch figures; GitHub may hold old objects only in the private archive repository.
+- **Unchanged and frozen:** v13 (original `3669520`, now `7288faf`), application code, production configuration, infrastructure and deployment.
+- **Remaining work:** real-user evaluation (ongoing), MCP demonstration video, final submission materials, and the post-evaluation review of the open admission policy.
