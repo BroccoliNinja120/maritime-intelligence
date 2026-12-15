@@ -132,3 +132,8 @@ If something fails, send the dashboard, browser width and a screenshot. Do not s
 - [ ] Pre-submission security review, then make repo public.
 ### ACCEPTED LIMITATIONS
 Empty ranking charts show no bars/message; estimated PortWatch figures; VM memory not measured.
+
+
+## STATUS AFTER MANUAL ACCEPTANCE (2026-12-15)
+- [x] Hosted desktop review of all four dashboards [manual]. - [x] Google OAuth and non-admin access; map_check 404 [manual]. - [x] No JavaScript runtime errors; Vega warnings gone [manual]. - [x] MCP functional acceptance, 7/7 scenarios [manual]. - [x] Port-level figures verified against raw Parquet SQL [read-only check].
+- [ ] Tablet (skipped by choice) and real phone. - [ ] Chrome Issues-panel form-field check on hosted. - [ ] Hosted page-rendering performance. - [ ] Real-user acceptance testing. - [ ] Pre-submission security review, then public repo. - [ ] Demo video, user-testing report, written reports.

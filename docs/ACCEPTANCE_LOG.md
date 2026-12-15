@@ -218,3 +218,41 @@ Local checks: 53/53 benchmarks (numbers unchanged), 45/45 unit checks, validate_
 **Automated/scripted:** "maritime v13" at main@3669520 = origin/main; health ok (0.5 s); 53/53 benchmarks on HOSTED data (numbers unchanged); connector parity (China 21, India 15, Philippines 13; Nov 2026 calls 140,543, YoY -6.18%); rollback tags v2/v6/v7/v8/v9/v10/v11/v12 on origin (rollback-live-v12 -> b42de61, same deployed content as cc4e521 plus docs).
 **VM CPU (5-min max, read-only):** 83%, 92% (23:50, 23:55), 127% (00:00, e2-micro burst above its baseline), then 26%, 43%, 43% (publish and benchmark window). Higher than earlier peaks (46-61%); cause not determined (overlaps admin manual hosted testing, the publish and the benchmark run); returned to normal afterwards. Memory not measured. Worth watching, not treated as a regression.
 **Pending (admin):** confirm in hosted Chrome that the six Vega warnings are gone on Chokepoint Monitoring and the form-field issues are gone in the Issues panel; non-admin and tablet remain as reported (non-admin OK per admin; tablet skipped, real phone not reported).
+
+## v13 FINAL RELEASE CANDIDATE - manual acceptance results (recorded 2026-12-15)
+Release: v13, main@3669520 (live). Later commits are documentation only. No application code, model, query or data changes after 3669520.
+Legend: [manual] performed by the admin in a browser or the Claude MCP connector; [auto] scripted benchmark or audit run by Claude Code; [read-only check] Claude Code verification without changes.
+
+### Manual hosted browser testing [manual, admin]
+- All four dashboards load and function correctly; filters and interactions work.
+- Google OAuth sign-in and non-admin access work; the diagnostic map_check URL correctly returns 404.
+- No JavaScript runtime errors observed.
+- The earlier six Vega "Conflicting axis property format" warnings on Chokepoint Monitoring are no longer present in hosted Chrome.
+- Tablet testing was intentionally skipped.
+
+### Manual MCP functional acceptance (v13) [manual, admin, via the Claude connector] - all 7 scenarios PASSED
+1. Global metrics and year-on-year calculations.
+2. Multi-country disruption aggregation.
+3. Chokepoint monitoring and recovery assessment.
+4. Port-level comparison (Cai Mep, Rotterdam, Vietnam, Netherlands), independently verified against raw Parquet data with SQL.
+5. Event-level disruption analysis.
+6. Missing-data and invalid-comparison-window handling.
+7. Resistance to unsupported causal claims and fabricated financial estimates.
+
+### Independent verification of the port-level figures [read-only check, 2026-12-15]
+Hosted model and raw SQL on the Parquet files agree: Cai Mep 4,761 calls, 46.7M estimated tonnes, 39.5% container call share (1,882), #1 in Vietnam by tonnes and #3 by calls; Rotterdam 29,927 calls, 342.6M tonnes, 21.2% container share (6,341), #1 in the Netherlands by tonnes and calls; Vietnam 18 ports (16 core); Netherlands 9 ports (all core). Dashboard KPI meaning: 58% / 73% = estimated import share of tonnes (last 12 months), 175 / 82 = November 2026 monthly calls over the 2019 monthly average x 100 (not container share, not rank); "#1" = rank by estimated tonnes within the country (Cai Mep #105 and Rotterdam #7 worldwide by raw SQL). No inconsistency between dashboard, semantic model and MCP. Immaterial observation: port-level total tonnes differ from the sum of vessel-type rows by under 0.001% (786 and 1,216 tonnes), cause not investigated (likely rounding).
+
+### Automated results for v13 [auto]
+53/53 benchmarks on hosted data; connector parity with earlier releases; health ok; 45/45 unit checks; 4 dashboards x 7 widths rendered-content audit clean (local); rollback tags v2/v6/v7/v8/v9/v10/v11/v12 on origin. These are separate from the manual results above.
+
+### STATUS
+- Dashboard development: COMPLETE (feature freeze; v13 3669520 is the final release candidate).
+- MCP functional acceptance testing: COMPLETE (7/7 manual scenarios passed).
+- Full project acceptance: NOT yet complete. Remaining phase: real-user acceptance testing and final submission preparation (user testing report, demo video, written reports, documentation), plus the pre-submission security review before the repository is made public.
+
+### Known limitations and items not verified (retained)
+- Empty ranking charts (for example anomalies for a year with none) show no bars and no message.
+- Where several ports sit very close together on a country map, secondary labels are hidden (tooltips still work); other co-located labels may overlap on the global map.
+- PortWatch figures are modelled estimates; changes are described, not explained; disruption events are separate from statistical anomalies; the original v11 hosted BAVI-26 empty-table symptom was never reproduced (v12 added loading, error and empty states; the cause remains a hypothesis).
+- Tablet testing skipped; real-phone testing not reported; the Chrome "form field needs id or name" Issues-panel check on hosted pages is not reported as confirmed (id/name were added in v13); hosted page-rendering performance not measured; VM memory not measured; VM CPU peaked at 127% (e2-micro burst, 5-minute maximum) around the v13 publish, cause undetermined.
+- Local audits run in a local static preview, not on the hosted site or a real device.

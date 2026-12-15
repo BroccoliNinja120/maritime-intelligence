@@ -70,3 +70,11 @@ v12 published (main@cc4e521). Rollback: git checkout rollback-live-v11 (c255290)
 
 ## Update (2026-12-15, v13 LIVE)
 v13 published (main@3669520): Vega axis-format conflict fixed, id/name on selects. Rollback: git checkout rollback-live-v12 then malloyyo publish prod (approval needed). Health ok, 53/53 hosted benchmarks, parity ok. Admin reported non-admin access OK, map_check 404, no JS errors; tablet skipped. Awaiting admin confirmation of console warnings/form-field issues.
+
+## Update (2026-12-15, ACCEPTANCE MILESTONE)
+**Final release candidate: v13, main@3669520 (live).** Rollback: git checkout rollback-live-v12, then malloyyo publish prod (needs approval).
+- Dashboard development: COMPLETE (feature freeze). MCP functional acceptance: COMPLETE, 7/7 manual scenarios passed [manual, admin]. Hosted desktop testing, OAuth/non-admin access and map_check 404 confirmed [manual]; Vega warnings gone [manual]. Port-level MCP figures independently verified against raw Parquet SQL [read-only check].
+- Automated (separate from manual): 53/53 hosted benchmarks, 45 unit checks, 4x7 rendered-content audit.
+- NOT complete: real-user acceptance testing, final submission (user-testing report, demo video, written reports, docs), pre-submission security review, then make the repo public. Tablet skipped; real phone, hosted performance and VM memory not verified.
+- Known limitations: see docs/ACCEPTANCE_LOG.md ("Known limitations and items not verified").
+- Next phase: real-user acceptance testing and final submission preparation. Documentation changes only unless a material defect is confirmed.
