@@ -83,3 +83,4 @@ v13 published (main@3669520): Vega axis-format conflict fixed, id/name on select
 - External user's sign-in error diagnosed from app log: PKCE `invalid_grant` after a double-started sign-in; retry pending.
 - Access policy is TEMPORARILY `open` (approved; D-043). New users: MALLOYYO_USER only. Rollback: set policy to `invite` (see docs/ACCEPTANCE_LOG.md). Still to verify with a real new account: auto-active, non-admin, dashboards + MCP work, admin and map_check refused.
 - v13 (3669520) remains the final release candidate; no code change or publish.
+- (2026-12-15 01:24 UTC) Open policy verified for admission: new Google account became active member, MALLOYYO_USER only, no approval, 0 auth errors; dashboards loaded; no state changes. Pending: new-user MCP check; direct admin/map_check refusal check; load with several concurrent testers. Open policy remains temporary.
