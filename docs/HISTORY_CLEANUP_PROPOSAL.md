@@ -1,6 +1,6 @@
 # Proposal: cleaning git history before public release (NOT APPLIED)
 
-Status: **Option B was approved, applied and force-pushed to the private GitHub repository. The repository is still private.** Making it public needs separate explicit approval.
+Status: **Option B was approved and applied. GitHub keeps unreachable objects, so the rewritten history was published in a fresh repository (`BroccoliNinja120/maritime-intelligence`, public, independent of the original). The original repository was renamed `maritime-intelligence-archive` and stays private.** All 50 pre-rewrite commit SHAs were tested and none can be fetched from the new repository.
 
 ## What the current history contains (found by the pre-submission review)
 
