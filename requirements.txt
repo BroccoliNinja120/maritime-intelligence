@@ -1,0 +1,2 @@
+# Verified versions from the development environment (Python 3.13.14); not upgraded.
+duckdb==2.0.0

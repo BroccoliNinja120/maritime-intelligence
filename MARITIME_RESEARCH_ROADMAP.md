@@ -1,3 +1,5 @@
+> **HISTORICAL DOCUMENT.** Written at project start; the Cloud Run, Neon and staged plan it describes was superseded by the Compute Engine VM deployment. It is kept as a record of how the project developed and is not a description of the current system. See README.md for the current architecture and status.
+
 # Maritime Intelligence – findings and roadmap
 Dec 13, 2026
 

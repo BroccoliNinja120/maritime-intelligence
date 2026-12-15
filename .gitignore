@@ -34,3 +34,6 @@ Thumbs.db
 
 # Local Malloy connection override
 malloy-config-local.json
+
+# Course assignment text (instructor material): local reference only, not published
+ASSIGNMENT_REQUIREMENTS.md

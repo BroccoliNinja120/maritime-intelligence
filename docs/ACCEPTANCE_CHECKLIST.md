@@ -1,3 +1,5 @@
+> **HISTORICAL DOCUMENT.** Checklist used during acceptance; current results are in docs/ACCEPTANCE_LOG.md and README.md. It is kept as a record of how the project developed and is not a description of the current system. See README.md for the current architecture and status.
+
 # Production acceptance checklist (live site)
 
 ## Status key (updated 2026-12-14, v9 candidate)

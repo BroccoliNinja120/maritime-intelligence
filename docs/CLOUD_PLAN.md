@@ -1,3 +1,5 @@
+> **HISTORICAL DOCUMENT.** Planning notes from 2026-12-13; costs, sizing and steps were the plan, not a record of the final configuration. It is kept as a record of how the project developed and is not a description of the current system. See README.md for the current architecture and status.
+
 # Cloud plan v2 – 2026-12-13 (supersedes Cloud Run draft)
 
 Basis: Dr. Olsen's guide (textbook ch. 25, "Running Your Own Malloyyo Server on Google Cloud") + Malloyyo docker.md. Billing account: "Billing Account for Education" (open, $50 credits). Prices below are estimates, not verified on Google's pricing pages.

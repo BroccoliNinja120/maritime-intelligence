@@ -1,3 +1,5 @@
+> Development decision log. Entries are dated and some are superseded by later ones (for example Cloud Run + Neon, D-010, was replaced by the Compute Engine VM route). The README describes the current system.
+
 # DECISIONS
 
 ## D-001 Environment (2026-12-13)

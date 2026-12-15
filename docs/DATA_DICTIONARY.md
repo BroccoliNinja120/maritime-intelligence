@@ -35,5 +35,5 @@ Key: (`portid`,`date`). Dimension join: `portid`; country join: `ISO3`.
 ## Terms
 Item licence points to IMF terms (imf.org/external/terms.htm). IMF Data may be downloaded, derived from, published and distributed with attribution: "Source: International Monetary Fund, PortWatch, <link>". Commercial reuse needs permission (copyright@imf.org); no IMF logo without permission. Class project is non-commercial → public Parquet bucket OK with attribution; PortWatch also credits UN Global Platform AIS data. PortWatch's own (page-level) terms were not separately found.
 
-## Stage 2 plan
+## Stage 2 plan (historical; superseded by the implemented pipeline, see README.md)
 Weekly + monthly Parquet from `Daily_Ports_Data` (full pull ≈ 6,000 requests at 1,000 rows; prefer filtering by ISO3/year, server-side `outStatistics` aggregation, or the CSV download from the dataset page – test in Stage 2). Minimal Malloy model (MVP): `ports` (dim) ⟕ `port_activity` (monthly), `chokepoints` ⟕ `chokepoint_activity`. Fixed port set for global totals (ports table lacks an "added date"; derive from first-observed date).

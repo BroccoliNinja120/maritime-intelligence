@@ -1,3 +1,5 @@
+> **HISTORICAL DOCUMENT.** Step-by-step deployment gate from 2026-12-13, kept for traceability. It is kept as a record of how the project developed and is not a description of the current system. See README.md for the current architecture and status.
+
 # Gate D – VM provisioning (proposal; nothing executed)
 Project maritime-intel-19870, region us-west1, zone us-west1-b. All commands use the full gcloud path or `gcloud` in a new terminal.
 

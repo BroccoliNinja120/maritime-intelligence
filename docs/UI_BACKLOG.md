@@ -1,3 +1,5 @@
+> **HISTORICAL DOCUMENT.** Polish backlog from the UI refinement phase; items were addressed or closed in later releases (see docs/ACCEPTANCE_LOG.md). It is kept as a record of how the project developed and is not a description of the current system. See README.md for the current architecture and status.
+
 # UI polish backlog (final polishing phase)
 Raised 2026-12-14 after the hosted check of Overview and Chokepoint dashboards. Not blockers.
 - [ ] Axis label and legend readability (font size, contrast, wrapped legends).

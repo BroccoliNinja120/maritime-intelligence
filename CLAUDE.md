@@ -1,7 +1,7 @@
 # CLAUDE.md – Maritime Intelligence
 
 Gonzaga MSBA final project (Dr. Olsen), Option 1 + selected Option 2/3 features.
-Goal: Malloyyo server on Google Cloud Run, serving a Malloy model over IMF PortWatch data, usable from Claude via MCP connector (`/mcp`) and dashboards.
+Goal: Malloyyo server on a Google Compute Engine VM (Docker Compose; earlier Cloud Run plan superseded), serving a Malloy model over IMF PortWatch data, usable from Claude via MCP connector (`/mcp`) and dashboards.
 
 ## Constraints
 - Windows 11, PowerShell, VS Code. Workspace: the repository root
@@ -19,4 +19,4 @@ Goal: Malloyyo server on Google Cloud Run, serving a Malloy model over IMF PortW
 
 ## Persistent files
 CLAUDE.md (this), PROJECT_STATE.md (~1 screen), DECISIONS.md, README.md. Update at milestones.
-Reference: ASSIGNMENT_REQUIREMENTS.md, MARITIME_RESEARCH_ROADMAP.md.
+Reference: ASSIGNMENT_REQUIREMENTS.md (local only, not in the repository), MARITIME_RESEARCH_ROADMAP.md (historical).

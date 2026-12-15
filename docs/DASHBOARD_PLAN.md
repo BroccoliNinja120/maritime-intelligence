@@ -1,3 +1,5 @@
+> **HISTORICAL DOCUMENT.** Dashboard design plan written before implementation; the built dashboards may differ. It is kept as a record of how the project developed and is not a description of the current system. See README.md for the current architecture and status.
+
 # Dashboard plan (for approval) - 2026-12-14
 
 Status: PROPOSAL. Nothing built, nothing published, no new cloud resources, $0 extra cost.

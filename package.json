@@ -1,0 +1,10 @@
+{
+  "name": "maritime-intelligence",
+  "private": true,
+  "description": "Tooling manifest: Malloyyo CLI pinned to the version deployed on the server. Install globally; scripts use the global install.",
+  "engines": { "node": "26.14.0" },
+  "devDependencies": { "@malloydata/malloyyo": "0.2.87" },
+  "scripts": {
+    "test:unit": "node tests/format_check.cjs"
+  }
+}

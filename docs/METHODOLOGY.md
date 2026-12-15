@@ -1,6 +1,6 @@
 # Methodology: aggregation, baselines, anomalies, event windows
 
-Every number in the dashboards comes from a named Malloy measure over these tables. All measures are checked against independent SQL on the raw daily data (`tests/benchmark.py`, 36 checks) and the tables against each other (`scripts/validate_data.py`).
+Every number in the dashboards comes from a named Malloy measure over these tables. All measures are checked against independent SQL on the raw daily data (`tests/benchmark.py`, 53 checks) and the tables against each other (`scripts/validate_data.py`).
 
 ## Grain and aggregation (no double counting)
 - **Source of truth:** daily port facts (`port_daily`, 5,995,545 port-days). Weekly (Mon-Sun) and monthly tables are sums of days, with `n_days` and `is_complete` per row. Calls and tonnes add up exactly across grains (validated).

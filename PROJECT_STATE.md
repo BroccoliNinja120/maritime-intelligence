@@ -1,3 +1,5 @@
+> Running development status log (newest entries at the bottom). Early entries describe earlier stages and superseded plans; README.md describes the current system.
+
 # PROJECT_STATE
 Updated: 2026-12-13
 
@@ -84,3 +86,4 @@ v13 published (main@3669520): Vega axis-format conflict fixed, id/name on select
 - Access policy is TEMPORARILY `open` (approved; D-043). New users: MALLOYYO_USER only. Rollback: set policy to `invite` (see docs/ACCEPTANCE_LOG.md). Still to verify with a real new account: auto-active, non-admin, dashboards + MCP work, admin and map_check refused.
 - v13 (3669520) remains the final release candidate; no code change or publish.
 - (2026-12-15 01:24 UTC) Open policy verified for admission: new Google account became active member, MALLOYYO_USER only, no approval, 0 auth errors; dashboards loaded; no state changes. Pending: new-user MCP check; direct admin/map_check refusal check; load with several concurrent testers. Open policy remains temporary.
+- (2026-12-15) Repository readiness pass (docs only): README rewritten, MIT LICENSE + DATA_LICENSE.md, assignment file untracked, IDs redacted, manifests added, historical docs marked, history-cleanup proposal written (not applied). Repo stays private. Pending decisions: history cleanup option, noreply author email, open-policy end date, Google OAuth publishing status.
