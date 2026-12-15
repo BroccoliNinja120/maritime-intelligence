@@ -67,3 +67,6 @@ Live = v11 (c255290; rollback tag rollback-live-v10 kept). v12 candidate (Disrup
 
 ## Update (2026-12-14, v12 LIVE)
 v12 published (main@cc4e521). Rollback: git checkout rollback-live-v11 (c255290) then malloyyo publish prod (needs approval). Health ok, 53/53 hosted benchmarks, parity ok, BAVI-26 query 37 rows. Feature freeze; waiting for admin hosted review (see FINAL ACCEPTANCE STATUS in docs/ACCEPTANCE_CHECKLIST.md). No v13 unless a material defect is confirmed.
+
+## Update (2026-12-15, v13 LIVE)
+v13 published (main@3669520): Vega axis-format conflict fixed, id/name on selects. Rollback: git checkout rollback-live-v12 then malloyyo publish prod (approval needed). Health ok, 53/53 hosted benchmarks, parity ok. Admin reported non-admin access OK, map_check 404, no JS errors; tablet skipped. Awaiting admin confirmation of console warnings/form-field issues.
