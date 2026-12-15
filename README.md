@@ -27,7 +27,7 @@ The MCP connector exposes the Malloy model to Claude (tools: list sources, descr
 
 ### Connect
 
-1. In Claude (claude.ai or Claude Desktop), open **Settings → Connectors → Add custom connector**.
+1. In Claude (claude.ai or Claude Desktop), open **Settings → Connectors** (some versions label it **Customize → Connectors**) and choose **Add custom connector**. Menu names vary by plan and app version; Team and Enterprise organisations may need an owner to add the connector first.
 2. Use the URL `https://maritime-intelligence.duckdns.org/mcp`.
 3. Sign in with Google when prompted and approve access.
 
