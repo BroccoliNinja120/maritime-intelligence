@@ -101,3 +101,5 @@ useQ discards rows that do not belong to the current query text (prevents stale 
 
 ## D-042 (2026-12-14) v12 candidate: port-comparison table states
 Explicit loading, error, empty and zero-port/listed-no-comparable states in Disruptions; no query, model, data or other-dashboard change. Original hosted BAVI-26 symptom unreproduced locally; not claimed fixed.
+
+- **D-043 Temporary open admission policy (2026-12-15).** Admin approved `invite` -> `open` for real-user testing and academic evaluation, after an external user's sign-in failed (PKCE verifier mismatch from a double-started sign-in, not a policy issue). New users get MALLOYYO_USER only; Google stays mandatory; no code change or publish; v13 frozen. Temporary: review after evaluation; rollback in docs/ACCEPTANCE_LOG.md.

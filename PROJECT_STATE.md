@@ -78,3 +78,8 @@ v13 published (main@3669520): Vega axis-format conflict fixed, id/name on select
 - NOT complete: real-user acceptance testing, final submission (user-testing report, demo video, written reports, docs), pre-submission security review, then make the repo public. Tablet skipped; real phone, hosted performance and VM memory not verified.
 - Known limitations: see docs/ACCEPTANCE_LOG.md ("Known limitations and items not verified").
 - Next phase: real-user acceptance testing and final submission preparation. Documentation changes only unless a material defect is confirmed.
+
+## Update (2026-12-15, real-user testing)
+- External user's sign-in error diagnosed from app log: PKCE `invalid_grant` after a double-started sign-in; retry pending.
+- Access policy is TEMPORARILY `open` (approved; D-043). New users: MALLOYYO_USER only. Rollback: set policy to `invite` (see docs/ACCEPTANCE_LOG.md). Still to verify with a real new account: auto-active, non-admin, dashboards + MCP work, admin and map_check refused.
+- v13 (3669520) remains the final release candidate; no code change or publish.

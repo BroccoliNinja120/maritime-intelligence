@@ -256,3 +256,27 @@ Hosted model and raw SQL on the Parquet files agree: Cai Mep 4,761 calls, 46.7M 
 - PortWatch figures are modelled estimates; changes are described, not explained; disruption events are separate from statistical anomalies; the original v11 hosted BAVI-26 empty-table symptom was never reproduced (v12 added loading, error and empty states; the cause remains a hypothesis).
 - Tablet testing skipped; real-phone testing not reported; the Chrome "form field needs id or name" Issues-panel check on hosted pages is not reported as confirmed (id/name were added in v13); hosted page-rendering performance not measured; VM memory not measured; VM CPU peaked at 127% (e2-micro burst, 5-minute maximum) around the v13 publish, cause undetermined.
 - Local audits run in a local static preview, not on the hosted site or a real device.
+
+## Real-user testing: auth incident and TEMPORARY open admission policy (2026-12-15)
+
+### Incident: external user saw /api/auth/error?error=Configuration (16:52:53 PT, 14 Dec = 00:52:53 UTC 15 Dec)
+- Read-only SSH diagnostics (existing key already in project metadata; project metadata fingerprint unchanged; nothing restarted or edited).
+- App log: two `POST /api/auth/signin/google` 3 s apart from the same client, then the callback failed in the token exchange: `invalid_grant "Invalid code verifier"` (PKCE). Auth.js shows any non-client error as "Configuration". It is the only `[auth][error]` in ~17 h of log.
+- Not a configuration, database, policy or OAuth-publishing fault: Google issued a code; no user row was created; the new-user path had worked earlier (test account 23:40 UTC 14 Dec). Probable trigger: sign-in started twice (double click or two tabs); this is inference, the log cannot show which cookie held which verifier.
+- Action: user asked to retry once in a fresh private window with a single click. Outcome: PENDING (not yet reported).
+
+### Configuration change [approved by admin 2026-12-15]
+- Access policy `invite` -> `open`, TEMPORARY, for real-user testing and academic evaluation. To be reviewed after evaluation.
+- How: one row upserted in `instance_settings` (instance_code `maritime`, access_policy `open`), equivalent to the app's own `setAccessPolicy` (the admin API needs an admin browser session, which was not available to the assistant). No restart, no code change, no publish; v13 (3669520) remains the final release candidate; health ok afterwards.
+- Unchanged: Google is the only sign-in provider; `default_roles` unset so new users get only MALLOYYO_USER (the server never grants MALLOYYO_ADMIN as a default); dataset `maritime` grants MALLOYYO_USER only; no env or OAuth changes.
+- Baseline before the change (2026-12-15 01:06 UTC): memory 953 MB total, 288 MB available; swap 1,004 of 2,047 MB used; load 0.09; containers: app 270 MB / caddy 22 MB / postgres 16 MB; CPU 5-min max 22-65% over the previous 30 min; users 2 (1 owner/admin, 1 active member); 0 open invitations; `instance_settings` had 0 rows.
+- Checks done [auto/read-only]: after the change the table shows maritime/open/default_roles empty (code falls back to MALLOYYO_USER and filters out MALLOYYO_ADMIN); user counts unchanged; unauthenticated requests to /admin/users and /dashboards/map_check redirect to sign-in; unauthenticated POST to the access-policy API returns 403.
+- NOT yet verified (needs a real new Google account, [manual]): a newly registered user becomes `active` with MALLOYYO_USER only and no approval; dashboards and MCP work for them; admin pages and map_check are refused for them. By the source, the open branch sets status active and default roles; this is code reading, not an observed result.
+
+### Risks accepted while open
+Any Google account can register; no per-user rate limit or quota was found in Caddy or the app; the e2-micro has little headroom (about 290 MB available, 1 GB swap in use). Watch user count, CPU, memory and swap during the evaluation window.
+
+### Rollback (to run when evaluation ends, or at once if abuse or slowdown appears)
+1. Set the policy back to `invite`: Admin -> Users access policy control, or `POST /api/admin/access-policy {"policy":"invite"}` with an admin session, or `update instance_settings set access_policy='invite' where instance_code='maritime'`. Takes effect for the next new sign-in; no restart.
+2. Users admitted while open stay active. Review Admin -> Users; disable any not wanted (effective on their next request).
+3. Verify: health ok; a new account lands `pending`; user counts by status.
